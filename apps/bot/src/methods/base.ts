@@ -1,4 +1,5 @@
 import type { WebClient } from "@slack/web-api";
+import type { DrizzleDB } from "@slackbot/db";
 
 export interface MethodContext {
   event: {
@@ -13,6 +14,7 @@ export interface MethodContext {
     ts?: string;
   };
   client: WebClient;
+  db: DrizzleDB;
 }
 
 export interface MethodResult {

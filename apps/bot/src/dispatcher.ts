@@ -42,7 +42,7 @@ export function createDispatcher(deps: DispatcherDeps) {
       if (!enabledMethods.has(method.id)) continue;
       if (!method.match(event.text)) continue;
       try {
-        const result = await method.execute(event.text, { event, client: deps.client });
+        const result = await method.execute(event.text, { event, client: deps.client, db: deps.db });
         if (result?.text) {
           // username / icon_url / icon_emoji require the chat:write.customize scope.
           // as_user is deprecated and must NOT be sent.

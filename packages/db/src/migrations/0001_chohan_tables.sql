@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS user_balances (
+	user_id TEXT PRIMARY KEY,
+	balance INTEGER NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS bet_history (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id TEXT NOT NULL,
+	channel_id TEXT NOT NULL,
+	bet INTEGER NOT NULL,
+	pick TEXT NOT NULL,
+	die1 INTEGER NOT NULL,
+	die2 INTEGER NOT NULL,
+	sum INTEGER NOT NULL,
+	outcome TEXT NOT NULL,
+	balance_after INTEGER NOT NULL,
+	created_at TEXT NOT NULL
+);
