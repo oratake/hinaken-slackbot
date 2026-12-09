@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { getDb, ChannelRepository, MethodRepository, SettingsRepository } from "@slackbot/db";
+import { getDb, ChannelRepository, MethodRepository, SettingsRepository, UserBalanceRepository } from "@slackbot/db";
 import { METHOD_IDS, METHOD_LABELS } from "@slackbot/shared";
 import * as v from "valibot";
 import { config, validateConfig } from "./config.js";
 import { registerAuthRoutes, sessionAuth } from "./auth.js";
+import { fetchUserProfiles } from "./slackProfiles.js";
 
 validateConfig(config);
 
@@ -14,6 +15,7 @@ const db = getDb(config.dbPath);
 const channelRepo = new ChannelRepository(db);
 const methodRepo = new MethodRepository(db);
 const settingsRepo = new SettingsRepository(db);
+const userBalanceRepo = new UserBalanceRepository(db);
 methodRepo.seed();
 
 const app = new Hono();
@@ -89,6 +91,30 @@ app.put("/api/methods/:method_id/enabled", async (c) => {
   return c.json(row);
 });
 
+// Ranking (長者番付): users with a balance row, richest first.
+// Profiles come from users.list (requires users:read scope); on failure or
+// when SLACK_BOT_TOKEN is unset, entries degrade to ID-only display.
+app.get("/api/ranking", async (c) => {
+  const rows = userBalanceRepo.listAll();
+  let profiles = new Map<string, { name: string | null; avatarUrl: string | null }>();
+  if (config.slackBotToken) {
+    try {
+      profiles = await fetchUserProfiles(config.slackBotToken);
+    } catch (err) {
+      console.error("[admin] users.list failed, falling back to ID-only ranking:", err);
+    }
+  }
+  return c.json(
+    rows.map((r, i) => ({
+      rank: i + 1,
+      user_id: r.user_id,
+      name: profiles.get(r.user_id)?.name ?? null,
+      avatar_url: profiles.get(r.user_id)?.avatarUrl ?? null,
+      balance: r.balance,
+    }))
+  );
+});
+
 // Settings
 app.get("/api/settings", (c) => {
   return c.json(settingsRepo.list());
@@ -109,7 +135,7 @@ app.put("/api/settings", async (c) => {
 // Serve static SPA in production
 if (process.env.NODE_ENV === "production") {
   app.use("/*", serveStatic({ root: "./client/dist" }));
-  // SPA fallback: client-side routes (/channels, /methods, /settings) must
+  // SPA fallback: client-side routes (/channels, /methods, /ranking, /settings) must
   // serve index.html so BrowserRouter can handle them on direct access.
   const indexHtml = readFileSync("./client/dist/index.html", "utf-8");
   app.get("*", (c) => {

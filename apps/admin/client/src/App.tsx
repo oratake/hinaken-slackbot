@@ -3,6 +3,7 @@ import { Routes, Route, Link } from "react-router-dom";
 import { api, type Me } from "./api.js";
 import ChannelsPage from "./routes/ChannelsPage.js";
 import MethodsPage from "./routes/MethodsPage.js";
+import RankingPage from "./routes/RankingPage.js";
 import SettingsPage from "./routes/SettingsPage.js";
 
 export default function App() {
@@ -23,6 +24,9 @@ export default function App() {
             <Link to="/methods" className="text-blue-600 hover:underline">
               メソッド
             </Link>
+            <Link to="/ranking" className="text-blue-600 hover:underline">
+              長者番付
+            </Link>
             <Link to="/settings" className="text-blue-600 hover:underline">
               設定
             </Link>
@@ -42,6 +46,7 @@ export default function App() {
           <Route path="/" element={<ChannelsPage />} />
           <Route path="/channels" element={<ChannelsPage />} />
           <Route path="/methods" element={<MethodsPage />} />
+          <Route path="/ranking" element={<RankingPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </main>

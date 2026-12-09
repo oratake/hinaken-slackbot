@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc, asc } from "drizzle-orm";
 import type { DrizzleDB } from "../types.js";
-import { userBalances } from "../schema.js";
+import { userBalances, type UserBalanceRow } from "../schema.js";
 
 /** Users without a `user_balances` row start with this balance. */
 export const DEFAULT_BALANCE = 10;
@@ -16,6 +16,15 @@ export class UserBalanceRepository {
       .where(eq(userBalances.user_id, userId))
       .get();
     return row?.balance ?? DEFAULT_BALANCE;
+  }
+
+  /** All users with a balance row, richest first (ties broken by user_id). */
+  listAll(): UserBalanceRow[] {
+    return this.db
+      .select()
+      .from(userBalances)
+      .orderBy(desc(userBalances.balance), asc(userBalances.user_id))
+      .all();
   }
 
   /** Upserts the balance for a user. */

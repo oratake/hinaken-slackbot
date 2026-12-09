@@ -13,6 +13,7 @@ export interface Config {
   slackWorkspaceId: string; // only members of this workspace (T...) may log in
   slackRedirectUri: string; // optional; derived from the request when empty
   sessionSecret: string; // signs the admin session cookie
+  slackBotToken: string; // xoxb-...; users:read for the ranking page (optional, degrades to ID-only)
 }
 
 export const config: Config = {
@@ -23,6 +24,7 @@ export const config: Config = {
   slackWorkspaceId: process.env.SLACK_WORKSPACE_ID ?? "",
   slackRedirectUri: process.env.SLACK_REDIRECT_URI ?? "",
   sessionSecret: process.env.ADMIN_SESSION_SECRET ?? "",
+  slackBotToken: process.env.SLACK_BOT_TOKEN ?? "",
 };
 
 /** Fail fast when required Slack OIDC settings are missing. */

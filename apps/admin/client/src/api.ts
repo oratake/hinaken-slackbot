@@ -32,6 +32,14 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
+export interface RankingEntry {
+  rank: number;
+  user_id: string;
+  name: string | null;
+  avatar_url: string | null;
+  balance: number;
+}
+
 export interface Me {
   sub: string;
   email?: string;
@@ -57,6 +65,8 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ enabled }),
     }),
+
+  getRanking: () => fetchJson<RankingEntry[]>("/api/ranking"),
 
   getSettings: () => fetchJson<Setting[]>("/api/settings"),
   setSetting: (key: string, value: string) =>
