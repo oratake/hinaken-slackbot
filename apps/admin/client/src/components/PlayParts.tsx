@@ -2,6 +2,7 @@ import { Link } from "react-aria-components";
 import { twMerge } from "tailwind-merge";
 import type { GameId, Play } from "../api.js";
 import { GAME_LABELS, describePlay, formatBalance, formatDateTime, formatDelta } from "../lib/format.js";
+import { SERIES_COLOR } from "./charts.js";
 import { Avatar } from "./ui/Display.js";
 import { focusRing } from "./ui/styles.js";
 
@@ -84,20 +85,11 @@ export function PlayList({ plays, showUser = true }: { plays: Play[]; showUser?:
   );
 }
 
-const SERIES_DOT: Record<GameId, string> = {
-  chohan: "bg-series-chohan",
-  chinchiro: "bg-series-chinchiro",
-  blackjack: "bg-series-blackjack",
-};
-
 /** ゲーム名の小さなラベル。系列色の点を添えて、グラフの凡例と対応させる */
 export function GameTag({ game }: { game: GameId }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-fg-muted">
-      <span
-        aria-hidden
-        className={twMerge("size-2 rounded-full", SERIES_DOT[game])}
-      />
+      <span aria-hidden className="size-2 rounded-full" style={{ background: SERIES_COLOR[game] }} />
       {GAME_LABELS[game]}
     </span>
   );

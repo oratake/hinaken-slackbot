@@ -4,15 +4,15 @@ export interface Card { rank: Rank; suit: Suit }
 export type Rng = () => number;
 export const DECKS = 6;
 export const MAX_HANDS = 4;
+export const SUITS: readonly Suit[] = ["S", "H", "D", "C"];
+export const RANKS: readonly Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
 export function createShoe(rng: Rng, decks = DECKS): Card[] {
   if (!Number.isInteger(decks) || decks < 0) throw new Error("Invalid deck count");
-  const suits: Suit[] = ["S", "H", "D", "C"];
-  const ranks: Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
   const shoe: Card[] = [];
   for (let deck = 0; deck < decks; deck++) {
-    for (const suit of suits) {
-      for (const rank of ranks) shoe.push({ rank, suit });
+    for (const suit of SUITS) {
+      for (const rank of RANKS) shoe.push({ rank, suit });
     }
   }
   for (let i = shoe.length - 1; i > 0; i--) {

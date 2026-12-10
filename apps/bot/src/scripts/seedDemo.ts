@@ -21,15 +21,14 @@ import {
   getDb,
   jstDate,
   jstStartOfDay,
-  parseStoredTable,
   type DrizzleDB,
-  type StoredCard,
 } from "@slackbot/db";
 import { DEMO_CHANNEL_PREFIX, DEMO_USERS, DEMO_USER_PREFIX, type DemoUser } from "@slackbot/shared";
 import { sql } from "drizzle-orm";
 import { config } from "../config.js";
 import type { MethodContext } from "../methods/base.js";
-import { blackjackMethod, handleBlackjackAction } from "../methods/blackjack/index.js";
+import { handValue, legalActions } from "../methods/blackjack/engine.js";
+import { blackjackMethod, handleBlackjackAction, toState } from "../methods/blackjack/index.js";
 import { ACTION_PREFIX, encodeButtonValue } from "../methods/blackjack/view.js";
 import { chinchiroMethod } from "../methods/chinchiro.js";
 import { chohanMethod } from "../methods/chohan.js";
@@ -88,34 +87,25 @@ function betFor(user: DemoUser, balance: number): number {
   return Math.min(balance, Math.max(1, Math.round(balance * ratio)));
 }
 
-function handTotal(cards: StoredCard[]): number {
-  let total = 0;
-  let aces = 0;
-  for (const c of cards) {
-    if (c.rank === "A") aces++;
-    total += c.rank === "A" ? 1 : ["J", "Q", "K"].includes(c.rank) ? 10 : Number(c.rank);
-  }
-  return aces > 0 && total + 10 <= 21 ? total + 10 : total;
-}
-
 /**
  * 進行中の卓を、単純な戦略で決着まで進める。
  * 8 と A のペアはスプリット、初手の 10・11 はダブル、それ以外は 17 未満でヒット。
- * 軍資金が足りずにスプリット・ダブルが弾かれたら(seq が進まなければ)、ヒット / スタンドに切り替える。
+ * スプリット・ダブルは、軍資金が足りて押せるときだけ選ぶ。
  */
 async function playBlackjack(db: DrizzleDB, user: DemoUser): Promise<void> {
   const gameRepo = new BlackjackGameRepository(db);
-  let rejectedSeq = -1;
+  const balanceRepo = new UserBalanceRepository(db);
   for (let step = 0; step < 30; step++) {
     const row = gameRepo.findPlaying(user.id);
     if (!row) return;
-    const table = parseStoredTable(row);
-    const cards = table.hands[table.activeHand].cards;
-    const total = handTotal(cards);
-    const first = cards.length === 2 && row.seq !== rejectedSeq;
+    const state = toState(row);
+    const allowed = legalActions(state, balanceRepo.get(user.id));
+    const cards = state.hands[state.activeHand].cards;
+    const { total } = handValue(cards);
+    const pair = cards.length === 2 && cards[0].rank === cards[1].rank && (cards[0].rank === "8" || cards[0].rank === "A");
     let action = total < 17 ? "hit" : "stand";
-    if (first && cards[0].rank === cards[1].rank && (cards[0].rank === "8" || cards[0].rank === "A")) action = "split";
-    else if (first && (total === 10 || total === 11)) action = "double";
+    if (pair && allowed.includes("split")) action = "split";
+    else if ((total === 10 || total === 11) && allowed.includes("double")) action = "double";
 
     await handleBlackjackAction(
       {
@@ -127,7 +117,6 @@ async function playBlackjack(db: DrizzleDB, user: DemoUser): Promise<void> {
       silentClient,
       db,
     );
-    if (gameRepo.get(row.id)?.seq === row.seq) rejectedSeq = row.seq;
   }
   throw new Error(`ブラックジャックの卓 ${user.id} が決着しませんでした`);
 }

@@ -13,15 +13,15 @@ import {
   applyAction,
   createShoe,
   legalActions,
+  RANKS,
   settle,
   startGame,
+  SUITS,
   type Action,
   type Card,
   type GameState,
   type HandStatus,
   type PlayerHand,
-  type Rank,
-  type Suit,
 } from "./engine.js";
 import { ACTION_PREFIX, decodeButtonValue, fmt, renderTable, type TableView } from "./view.js";
 
@@ -38,8 +38,6 @@ const TEIAI_ICON_EMOJI = ":teiai_group:";
 const GRANT_AMOUNT = 1;
 
 const ACTIONS: readonly Action[] = ["hit", "stand", "double", "split"];
-const RANKS: readonly Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-const SUITS: readonly Suit[] = ["S", "H", "D", "C"];
 const HAND_STATUSES: readonly HandStatus[] = ["playing", "stood", "bust", "blackjack"];
 
 // ---- DB の盤面 ⇔ エンジンの状態 ----
@@ -57,7 +55,8 @@ function toHand(h: StoredHand): PlayerHand {
   return { ...h, cards: h.cards.map(toCard), status };
 }
 
-function toState(row: BlackjackGameRow): GameState {
+/** 保存された卓をエンジンの状態に戻す(デモデータの投入スクリプトからも使う)。 */
+export function toState(row: BlackjackGameRow): GameState {
   const table = parseStoredTable(row);
   return {
     shoe: table.shoe.map(toCard),
@@ -70,6 +69,11 @@ function toState(row: BlackjackGameRow): GameState {
 
 function toTable(state: GameState) {
   return { shoe: state.shoe, dealer: state.dealer, hands: state.hands, activeHand: state.activeHand };
+}
+
+/** 進行中の卓の表示。押せるボタンは、残りの軍資金で決まる。 */
+function playingView(row: { id: number; user_id: string }, seq: number, state: GameState, balance: number): TableView {
+  return { gameId: row.id, seq, userId: row.user_id, state, actions: legalActions(state, balance) };
 }
 
 // ---- 精算 ----
@@ -131,7 +135,7 @@ function houseReply(text: string): MethodResult {
 type StartResult =
   | { kind: "insufficient"; balance: number }
   | { kind: "playing"; row: BlackjackGameRow }
-  | { kind: "started"; gameId: number; view: TableView; finished: boolean; granted: boolean };
+  | { kind: "started"; view: TableView; granted: boolean };
 
 export const blackjackMethod: BotMethod = {
   id: "blackjack",
@@ -175,17 +179,9 @@ export const blackjackMethod: BotMethod = {
 
       // ピークでのディーラー BJ / プレイヤーのナチュラル BJ は配った時点で決着する。
       if (state.phase === "finished") {
-        const { view, granted } = finishGame(ctx.db, row, state, row.seq, remaining);
-        return { kind: "started", gameId: row.id, view, finished: true, granted };
+        return { kind: "started", ...finishGame(ctx.db, row, state, row.seq, remaining) };
       }
-      const view: TableView = {
-        gameId: row.id,
-        seq: row.seq,
-        userId,
-        state,
-        actions: legalActions(state, remaining),
-      };
-      return { kind: "started", gameId: row.id, view, finished: false, granted: false };
+      return { kind: "started", view: playingView(row, row.seq, state, remaining), granted: false };
     });
 
     if (started.kind === "insufficient") {
@@ -207,10 +203,10 @@ export const blackjackMethod: BotMethod = {
       } as never)) as { ts?: string };
     } catch (err) {
       // 卓を出せなかったら、進行中の卓は取り消して保留金を返す(遊べない卓に金を残さない)。
-      if (!started.finished) cancelGame(ctx.db, started.gameId, userId);
+      if (!started.view.result) cancelGame(ctx.db, started.view.gameId, userId);
       throw err;
     }
-    if (posted.ts) gameRepo.setMessageTs(started.gameId, posted.ts);
+    if (posted.ts) gameRepo.setMessageTs(started.view.gameId, posted.ts);
     if (started.granted) await postGrant(ctx.client, channelId);
   },
 };
@@ -295,7 +291,7 @@ export async function handleBlackjackAction(input: BlackjackActionInput, client:
     return {
       kind: "updated",
       row,
-      view: { gameId: row.id, seq, userId: row.user_id, state: next, actions: legalActions(next, remaining) },
+      view: playingView(row, seq, next, remaining),
       granted: false,
     };
   });

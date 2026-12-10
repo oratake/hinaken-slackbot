@@ -19,7 +19,7 @@ import { GAME_LABELS, formatBalance, formatDateTime, formatDay } from "../lib/fo
  * グラフの色はすべて CSS 変数(index.css のトークン)で指定し、ライト / ダークの切り替えに追従させる。
  * 系列色は dataviz の既定パレットの 1〜3 番で、両モードとも色覚の検証(validate_palette.js)を通している。
  */
-const SERIES_COLOR: Record<GameId, string> = {
+export const SERIES_COLOR: Record<GameId, string> = {
   chohan: "var(--app-series-chohan)",
   chinchiro: "var(--app-series-chinchiro)",
   blackjack: "var(--app-series-blackjack)",
@@ -48,13 +48,15 @@ function SeriesRow({ game, value }: { game: GameId; value: number }) {
 }
 
 type DailyRow = Dashboard["daily"][number];
+/** 積み上げの順(下から)。凡例・ツールチップもこの順に並べる */
 const GAMES: GameId[] = ["chohan", "chinchiro", "blackjack"];
+const sumGames = (row: DailyRow) => GAMES.reduce((sum, g) => sum + row[g], 0);
 
 function DailyTooltip({ active, payload }: TooltipContentProps) {
   const row: DailyRow | undefined = payload?.[0]?.payload;
   if (!active || !row) return null;
   return (
-    <TooltipBox title={`${formatDay(row.date)}  計 ${row.chohan + row.chinchiro + row.blackjack} 回`}>
+    <TooltipBox title={`${formatDay(row.date)}  計 ${sumGames(row)} 回`}>
       {GAMES.map((g) => (
         <SeriesRow key={g} game={g} value={row[g]} />
       ))}
@@ -101,31 +103,18 @@ export function DailyPlaysChart({ data }: { data: DailyRow[] }) {
               isAnimationActive={false}
             />
             {/* 積み上げの境目は面の色の細い線で区切る。上端だけ角を丸める */}
-            <Bar
-              dataKey="chohan"
-              stackId="plays"
-              fill={SERIES_COLOR.chohan}
-              stroke="var(--app-surface)"
-              strokeWidth={1}
-              isAnimationActive={false}
-            />
-            <Bar
-              dataKey="chinchiro"
-              stackId="plays"
-              fill={SERIES_COLOR.chinchiro}
-              stroke="var(--app-surface)"
-              strokeWidth={1}
-              isAnimationActive={false}
-            />
-            <Bar
-              dataKey="blackjack"
-              stackId="plays"
-              fill={SERIES_COLOR.blackjack}
-              stroke="var(--app-surface)"
-              strokeWidth={1}
-              radius={[4, 4, 0, 0]}
-              isAnimationActive={false}
-            />
+            {GAMES.map((g, i) => (
+              <Bar
+                key={g}
+                dataKey={g}
+                stackId="plays"
+                fill={SERIES_COLOR[g]}
+                stroke="var(--app-surface)"
+                strokeWidth={1}
+                radius={i === GAMES.length - 1 ? [4, 4, 0, 0] : undefined}
+                isAnimationActive={false}
+              />
+            ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
