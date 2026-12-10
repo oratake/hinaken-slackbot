@@ -246,12 +246,17 @@ export interface BlackjackActionInput {
   userId: string;
   /** ボタンが押されたチャンネル。 */
   channelId: string;
+  /** ボタンが付いていたメッセージの ts(卓の ts を保存できていなかったときの描き直し先)。 */
+  messageTs?: string;
 }
 
 type ActionResult =
   | { kind: "ignored" }
   | { kind: "notOwner" }
   | { kind: "updated"; row: BlackjackGameRow; view: TableView; granted: boolean };
+
+/** 進行中の卓で古いボタンが押されたときの結果。卓は変えず、いまの状態で描き直す。 */
+type RefreshResult = { kind: "refresh"; row: BlackjackGameRow; view: TableView };
 
 /**
  * 卓のボタンが押されたときの処理。
@@ -263,17 +268,20 @@ export async function handleBlackjackAction(input: BlackjackActionInput, client:
   const decoded = decodeButtonValue(input.value);
   if (!action || !decoded) return;
 
-  const result = db.transaction((): ActionResult => {
+  const result = db.transaction((): ActionResult | RefreshResult => {
     const gameRepo = new BlackjackGameRepository(db);
     const balanceRepo = new UserBalanceRepository(db);
     const row = gameRepo.get(decoded.gameId);
     if (!row) return { kind: "ignored" };
     if (row.user_id !== input.userId) return { kind: "notOwner" };
-    // 決着済みの卓・古いボタン・二重押しは何もしない。
-    if (row.status !== "playing" || row.seq !== decoded.seq) return { kind: "ignored" };
+    // 決着済みの卓のボタンは何もしない。
+    if (row.status !== "playing") return { kind: "ignored" };
 
     const state = toState(row);
     const balance = balanceRepo.get(row.user_id);
+    // 古いボタン・二重押しは卓を進めず、いまの状態で描き直す。
+    // 前回の chat.update が失敗して古いボタンが残っても、押せば回復できるようにするため。
+    if (row.seq !== decoded.seq) return { kind: "refresh", row, view: playingView(row, row.seq, state, balance) };
     if (!legalActions(state, balance).includes(action)) return { kind: "ignored" };
 
     // ダブル・スプリットは、手番のハンドと同額を追加で保留する。
@@ -306,7 +314,9 @@ export async function handleBlackjackAction(input: BlackjackActionInput, client:
     return;
   }
 
+  const ts = result.row.message_ts ?? input.messageTs;
+  if (!ts) return;
   const { text, blocks } = renderTable(result.view);
-  await client.chat.update({ channel: result.row.channel_id, ts: result.row.message_ts, text, blocks } as never);
-  if (result.granted) await postGrant(client, result.row.channel_id);
+  await client.chat.update({ channel: result.row.channel_id, ts, text, blocks } as never);
+  if (result.kind === "updated" && result.granted) await postGrant(client, result.row.channel_id);
 }

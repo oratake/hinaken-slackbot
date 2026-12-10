@@ -199,15 +199,18 @@ describe("blackjackMethod", () => {
     expect(games.findPlaying("U1")?.seq).toBe(0);
   });
 
-  it("古いボタン(二重押し)は無視する", async () => {
+  it("古いボタン(二重押し)は卓を進めず、いまの状態で描き直す", async () => {
     prepareShoe("2", "7", "3", "10", "2", "2"); // 5 → ヒット 7 → ヒット 9
     await start("BJ: $1");
     const firstValue = buttonsOf(client.chat.postMessage.mock.calls[0])[0].value;
     await press("hit", "U1", firstValue);
     await press("hit", "U1", firstValue);
 
-    expect(client.chat.update).toHaveBeenCalledTimes(1);
     expect(games.findPlaying("U1")?.seq).toBe(1);
+    // 2 回目は前回の chat.update を取りこぼした場合の回復として、同じ盤面(seq 1 のボタン)を描き直す。
+    expect(client.chat.update).toHaveBeenCalledTimes(2);
+    expect(client.chat.update.mock.calls[1][0]).toEqual(client.chat.update.mock.calls[0][0]);
+    expect(buttonsOf(client.chat.update.mock.calls[1])[0].value).not.toBe(firstValue);
   });
 
   it("残高が足りないとダブル・スプリットのボタンを出さず、押されても無視する", async () => {

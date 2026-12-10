@@ -48,7 +48,13 @@ async function main() {
     if (!action || action.type !== "button" || !action.value || !body.channel) return;
     try {
       await handleBlackjackAction(
-        { actionId: action.action_id, value: action.value, userId: body.user.id, channelId: body.channel.id },
+        {
+          actionId: action.action_id,
+          value: action.value,
+          userId: body.user.id,
+          channelId: body.channel.id,
+          messageTs: body.message?.ts,
+        },
         client as never,
         db
       );
