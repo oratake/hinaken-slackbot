@@ -40,9 +40,28 @@ export const betHistory = sqliteTable("bet_history", {
   created_at: text("created_at").notNull(),
 });
 
+export const chinchiroHistory = sqliteTable("chinchiro_history", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  user_id: text("user_id").notNull(),
+  channel_id: text("channel_id").notNull(),
+  bet: integer("bet").notNull(),
+  /** 親(Bot)の各投の出目。JSON 配列 (例: [[1,2,4],[3,3,5]])。 */
+  dealer_rolls: text("dealer_rolls").notNull(),
+  dealer_hand: text("dealer_hand").notNull(),
+  /** 子(ユーザー)の各投の出目。親の役で決着した場合は空配列。 */
+  player_rolls: text("player_rolls").notNull(),
+  player_hand: text("player_hand").notNull(),
+  outcome: text("outcome").notNull(),
+  /** 子から見た軍資金の増減(勝ち: +, 負け: -, 引き分け/貸付: 0 or +)。 */
+  delta: integer("delta").notNull(),
+  balance_after: integer("balance_after").notNull(),
+  created_at: text("created_at").notNull(),
+});
+
 export type AllowedChannelRow = typeof allowedChannels.$inferSelect;
 export type BotMethodRow = typeof botMethods.$inferSelect;
 export type AppSettingRow = typeof appSettings.$inferSelect;
 export type ProcessedEventRow = typeof processedEvents.$inferSelect;
 export type UserBalanceRow = typeof userBalances.$inferSelect;
 export type BetHistoryRow = typeof betHistory.$inferSelect;
+export type ChinchiroHistoryRow = typeof chinchiroHistory.$inferSelect;

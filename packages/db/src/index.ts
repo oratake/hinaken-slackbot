@@ -7,3 +7,4 @@ export * from "./repositories/settingsRepository.js";
 export * from "./repositories/eventRepository.js";
 export * from "./repositories/userBalanceRepository.js";
 export * from "./repositories/betHistoryRepository.js";
+export * from "./repositories/chinchiroHistoryRepository.js";

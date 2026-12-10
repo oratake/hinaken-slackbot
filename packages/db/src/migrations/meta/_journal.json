@@ -15,6 +15,13 @@
       "when": 1796823435413,
       "tag": "0001_chohan_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796900000000,
+      "tag": "0002_chinchiro_history",
+      "breakpoints": true
     }
   ]
 }
