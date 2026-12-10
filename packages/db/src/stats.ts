@@ -80,7 +80,7 @@ function add(s: GameStats, p: Play): void {
 
 /** 1 ユーザーの全履歴(古い順)から成績をまとめる。 */
 export function summarizeUser(plays: readonly Play[]): UserSummary {
-  const stats = { chohan: emptyStats(), chinchiro: emptyStats(), total: emptyStats() };
+  const stats = { chohan: emptyStats(), chinchiro: emptyStats(), blackjack: emptyStats(), total: emptyStats() };
   const style: PlayStyle = {
     avgBet: null,
     avgBetRatio: null,
@@ -159,6 +159,7 @@ export interface DailySeries {
   date: string;
   chohan: number;
   chinchiro: number;
+  blackjack: number;
 }
 
 /** today を含む直近 days 日を、勝負のない日も 0 で埋めて古い順に並べる。 */
@@ -167,7 +168,7 @@ export function fillDaily(rows: readonly DailyPlayCount[], days: number, today: 
   const series: DailySeries[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const date = jstDate(new Date(today.getTime() - i * DAY_MS));
-    const entry = { date, chohan: 0, chinchiro: 0 };
+    const entry = { date, chohan: 0, chinchiro: 0, blackjack: 0 };
     byDate.set(date, entry);
     series.push(entry);
   }
