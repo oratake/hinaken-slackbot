@@ -1,4 +1,5 @@
 import { WebClient } from "@slack/web-api";
+import { DEMO_USERS } from "@slackbot/shared";
 
 export interface UserProfile {
   /** display_name > real_name > username の優先順で解決した表示名。 */
@@ -35,6 +36,28 @@ export async function fetchUserProfiles(botToken: string): Promise<Map<string, U
   } while (cursor);
 
   cache = { at: Date.now(), profiles };
+  return profiles;
+}
+
+/**
+ * 画面に出す名前とアイコンを解決する。
+ * トークンが未設定、または users.list が失敗したときは空の Map を返す(呼び出し側は ID だけを表示する)。
+ * 開発環境(NODE_ENV !== "production")では、デモユーザーに仮の名前を当てる。
+ */
+export async function resolveProfiles(botToken: string): Promise<Map<string, UserProfile>> {
+  let profiles = new Map<string, UserProfile>();
+  if (botToken) {
+    try {
+      profiles = await fetchUserProfiles(botToken);
+    } catch (err) {
+      console.error("[admin] users.list failed, falling back to ID-only display:", err);
+    }
+  }
+  if (process.env.NODE_ENV !== "production") {
+    // キャッシュの Map を書き換えないよう複製してから足す
+    profiles = new Map(profiles);
+    for (const u of DEMO_USERS) profiles.set(u.id, { name: u.name, avatarUrl: null });
+  }
   return profiles;
 }
 

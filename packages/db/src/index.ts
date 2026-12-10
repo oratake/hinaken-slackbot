@@ -8,3 +8,5 @@ export * from "./repositories/eventRepository.js";
 export * from "./repositories/userBalanceRepository.js";
 export * from "./repositories/betHistoryRepository.js";
 export * from "./repositories/chinchiroHistoryRepository.js";
+export * from "./repositories/playStatsRepository.js";
+export * from "./stats.js";

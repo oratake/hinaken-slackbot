@@ -2,6 +2,7 @@ import { Trophy } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { api } from "../api.js";
 import { useAsync } from "../lib/useAsync.js";
+import { formatBalance } from "../lib/format.js";
 import { Avatar, EmptyState, ErrorState, PageHeader, TableSkeleton } from "../components/ui/Display.js";
 import { Cell, Column, Row, Table, TableBody, TableHeader } from "../components/ui/Table.js";
 
@@ -11,10 +12,6 @@ const RANK_STYLES: Record<number, string> = {
   2: "bg-zinc-200 text-zinc-700 dark:bg-zinc-400/15 dark:text-zinc-300",
   3: "bg-orange-100 text-orange-800 dark:bg-orange-400/15 dark:text-orange-300",
 };
-
-function formatBalance(n: number): string {
-  return `$${n.toLocaleString("en-US")}`;
-}
 
 export default function RankingPage() {
   const { data: entries, error, loading, reload } = useAsync(api.getRanking);
@@ -39,7 +36,8 @@ export default function RankingPage() {
           </TableHeader>
           <TableBody items={entries}>
             {(e) => (
-              <Row id={e.user_id}>
+              // 行全体が個人ページへのリンク(App.tsx の RouterProvider が画面遷移に変える)
+              <Row id={e.user_id} href={`/users/${e.user_id}`} className="cursor-pointer">
                 <Cell>
                   <span
                     className={twMerge(

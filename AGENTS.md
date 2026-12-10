@@ -41,6 +41,7 @@
 |---|---|
 | `pnpm install` | 依存関係のインストール |
 | `pnpm db:migrate` | SQLite マイグレーション実行 |
+| `pnpm db:seed` | 開発 DB にデモデータを投入（`-- --reset` で入れ直し。production では動かない） |
 | `pnpm dev:bot` | ボット起動(Socket Mode) |
 | `pnpm dev:admin` | 管理 UI 起動(API :3000 + Vite :5173) |
 | `pnpm build` / `pnpm test` / `pnpm lint` | 全パッケージのビルド / テスト / 型チェック |

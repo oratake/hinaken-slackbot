@@ -36,6 +36,7 @@
     "react-aria-components": "^1.23.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.0",
+    "recharts": "^3.11.3",
     "valibot": "^1.1.0"
   },
   "devDependencies": {

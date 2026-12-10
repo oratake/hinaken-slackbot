@@ -19,6 +19,7 @@
     "db:migrate": "pnpm --filter @slackbot/db db:migrate",
     "db:studio": "pnpm --filter @slackbot/db db:studio",
     "dev:bot": "pnpm --filter @slackbot/bot dev",
-    "dev:admin": "pnpm --filter @slackbot/admin dev"
+    "dev:admin": "pnpm --filter @slackbot/admin dev",
+    "db:seed": "pnpm --filter @slackbot/bot seed"
   }
 }

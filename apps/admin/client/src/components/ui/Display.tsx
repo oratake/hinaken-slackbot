@@ -29,6 +29,34 @@ export function Card({ className, children }: { className?: string; children: Re
   return <section className={twMerge("rounded-card border border-border bg-surface", className)}>{children}</section>;
 }
 
+/** 見出しつきのカード。action は見出しの右端に置く(「すべて見る」など) */
+export function Section({
+  title,
+  note,
+  action,
+  className,
+  children,
+}: {
+  title: string;
+  note?: string;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card className={className}>
+      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="font-medium">{title}</h2>
+          {note && <p className="text-xs text-fg-muted">{note}</p>}
+        </div>
+        {action}
+      </header>
+      {children}
+    </Card>
+  );
+}
+
 /** 読み込み中の仮の形 */
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={twMerge("animate-pulse rounded-control bg-surface-muted", className)} />;

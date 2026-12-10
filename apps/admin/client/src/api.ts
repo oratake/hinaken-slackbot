@@ -40,6 +40,81 @@ export interface RankingEntry {
   balance: number;
 }
 
+export type GameId = "chohan" | "chinchiro";
+
+/** 勝負 1 回分(丁半・チンチロ共通の形。サーバーの Play にユーザー名とアイコンを足したもの) */
+export interface Play {
+  game: GameId;
+  id: number;
+  user_id: string;
+  name: string | null;
+  avatar_url: string | null;
+  channel_id: string;
+  bet: number;
+  outcome: "win" | "lose" | "draw" | "grant";
+  /** ユーザーから見た軍資金の増減 */
+  delta: number;
+  balance_after: number;
+  created_at: string;
+  pick: "cho" | "han" | null;
+  die1: number | null;
+  die2: number | null;
+  sum: number | null;
+  dealer_hand: string | null;
+  /** 親の役で決着した回は "" */
+  player_hand: string | null;
+}
+
+export interface Dashboard {
+  kpi: { totalPlays: number; activeUsers: number; totalBalance: number; totalUsers: number; grantCount: number };
+  daily: { date: string; chohan: number; chinchiro: number }[];
+  topRanking: RankingEntry[];
+  bigGames: Play[];
+  recentPlays: Play[];
+}
+
+export interface GameStats {
+  plays: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRate: number | null;
+  net: number;
+  biggestWin: number;
+  biggestLoss: number;
+  grants: number;
+}
+
+export interface UserPageData {
+  profile: {
+    user_id: string;
+    name: string | null;
+    avatar_url: string | null;
+    rank: number | null;
+    totalUsers: number;
+    balance: number;
+    /** 初めて遊ぶときの軍資金 */
+    initialBalance: number;
+  };
+  summary: {
+    stats: Record<GameId | "total", GameStats>;
+    balanceHistory: { at: string; balance: number }[];
+    style: {
+      avgBet: number | null;
+      avgBetRatio: number | null;
+      allIn: { plays: number; wins: number };
+      longestWinStreak: number;
+      longestLoseStreak: number;
+      peak: { at: string; balance: number } | null;
+      /** 日本時間の 0〜23 時ごとの勝負の数 */
+      hourly: number[];
+    };
+    chohanPicks: { cho: { plays: number; wins: number }; han: { plays: number; wins: number } };
+  };
+  /** 新しい順 */
+  history: Play[];
+}
+
 export interface Me {
   sub: string;
   email?: string;
@@ -68,6 +143,8 @@ export const api = {
     }),
 
   getRanking: () => fetchJson<RankingEntry[]>("/api/ranking"),
+  getDashboard: () => fetchJson<Dashboard>("/api/dashboard"),
+  getUser: (userId: string) => fetchJson<UserPageData>(`/api/users/${encodeURIComponent(userId)}`),
 
   getSettings: () => fetchJson<Setting[]>("/api/settings"),
   setSetting: (key: string, value: string) =>

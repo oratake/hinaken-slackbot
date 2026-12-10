@@ -8,7 +8,8 @@
     "start": "tsx src/index.ts",
     "build": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed": "tsx src/scripts/seedDemo.ts"
   },
   "dependencies": {
     "@slack/bolt": "^5.2.0",

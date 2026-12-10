@@ -56,6 +56,9 @@ cp .env.example .env
 # 3. DB マイグレーション実行
 pnpm db:migrate
 
+#    （任意）ダッシュボード確認用のデモデータを投入。入れ直すときは --reset
+pnpm db:seed
+
 # 4. bot を起動（別ターミナルで 5 を起動）
 pnpm dev:bot
 
