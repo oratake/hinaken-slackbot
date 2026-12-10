@@ -2,6 +2,8 @@ import { App } from "@slack/bolt";
 import { getDb, MethodRepository, SettingsRepository } from "@slackbot/db";
 import { config } from "./config.js";
 import { methods } from "./methods/index.js";
+import { handleBlackjackAction } from "./methods/blackjack/index.js";
+import { ACTION_PREFIX } from "./methods/blackjack/view.js";
 import { createDispatcher } from "./dispatcher.js";
 
 const NOTIFY_CHANNEL_KEY = "notify_channel_id";
@@ -36,6 +38,23 @@ async function main() {
 
   app.event("message", async ({ event }) => {
     await dispatch(event as never);
+  });
+
+  // ブラックジャックの卓のボタン(Interactivity の有効化が必要)。
+  app.action(new RegExp(`^${ACTION_PREFIX}`), async ({ ack, body, client }) => {
+    await ack();
+    if (body.type !== "block_actions") return;
+    const action = body.actions[0];
+    if (!action || action.type !== "button" || !action.value || !body.channel) return;
+    try {
+      await handleBlackjackAction(
+        { actionId: action.action_id, value: action.value, userId: body.user.id, channelId: body.channel.id },
+        client as never,
+        db
+      );
+    } catch (err) {
+      console.error("Blackjack action failed:", err);
+    }
   });
 
   app.event("channel_created", async ({ event, client }) => {
