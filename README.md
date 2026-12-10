@@ -37,7 +37,7 @@ cp .env.example .env
 | `SLACK_REDIRECT_URI` | 省略可。Slack App → Basic Information → Redirect URLs に登録するコールバック URL（例: `https://admin.<your-domain>/auth/slack/callback`）。未設定時はリクエストから導出 |
 | `ADMIN_SESSION_SECRET` | 管理 UI セッション Cookie の署名鍵（`openssl rand -hex 32` で生成）。未設定だと起動時にエラー |
 | `DB_PATH` | **絶対パス**で指定（ローカル開発用。Docker では compose が `/data/slackbot.sqlite` で上書き） |
-| `NOTIFY_CHANNEL_ID` | 通知先チャンネル ID（`C...`）。DB に値がなければ env が fallback として使用 |
+| `NOTIFY_CHANNEL_ID` | 通知先チャンネル ID（`C...`）。DB に値がなければ、この値をフォールバックとして使用 |
 
 > **DB_PATH は絶対パスで指定してください。**
 > 相対パス（`./slackbot.sqlite`）は各パッケージの cwd（`apps/bot`、`apps/admin`）に対して解決されるため、bot と admin で別々のファイルが作成され、管理 UI での変更が bot に反映されません。
@@ -74,15 +74,15 @@ pnpm dev:admin
 
 ### Slack ログイン（管理 UI 認証）の設定
 
-管理 UI は [Slack OpenID Connect（Sign in with Slack）](https://docs.slack.dev/authentication/sign-in-with-slack/) による認証のみ 사용합니다。
+管理 UI は [Slack OpenID Connect（Sign in with Slack）](https://docs.slack.dev/authentication/sign-in-with-slack/) による認証のみを使用します。
 Cloudflare Access は不要です（既存の Access ポリシーは削除 / 無効化してください）。
 
 1. [api.slack.com/apps](https://api.slack.com/apps) で対象 App を開く
 2. 左サイドバーの **OAuth & Permissions** → **Redirect URLs** に
    `https://<管理UIのホスト>/auth/slack/callback` を追加
    （ローカル開発用に `http://127.0.0.1:3000/auth/slack/callback` も追加しておくと便利。
-   ※ 旧レガシー認証のドキュメントでは Basic Information 配に記載があるが、
-   現在の管理画面では OAuth & Permissions セクションに配置されている）
+   ※ 旧来の認証方式のドキュメントでは Basic Information 配下にあると記載されているが、
+   現在の管理画面では OAuth & Permissions セクションにある）
 3. **Basic Information** → **App Credentials** の Client ID / Client Secret を
    `.env` の `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` に設定
 4. ログインを許可するワークスペースの ID（`T...`）を `SLACK_WORKSPACE_ID` に設定
