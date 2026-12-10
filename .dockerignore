@@ -1,0 +1,10 @@
+# ローカルの依存・ビルド成果物をビルドコンテキストに含めない
+# (COPY apps/* 時にホストの node_modules がコンテナ内の依存を上書きするのを防ぐ)
+**/node_modules
+**/dist
+
+# シークレット・データ
+.env
+*.sqlite
+
+.git
