@@ -213,6 +213,22 @@ describe("blackjackMethod", () => {
     expect(buttonsOf(client.chat.update.mock.calls[1])[0].value).not.toBe(firstValue);
   });
 
+  it("卓の ts を保存できていなければ、押されたメッセージを描き直す", async () => {
+    client.chat.postMessage.mockResolvedValueOnce({ ok: true });
+    prepareShoe("2", "7", "3", "10", "2", "2");
+    await start("BJ: $1");
+    expect(games.findPlaying("U1")?.message_ts).toBe("");
+
+    const value = buttonsOf(client.chat.postMessage.mock.calls[0])[0].value;
+    await handleBlackjackAction(
+      { actionId: "blackjack:hit", value, userId: "U1", channelId: "C1", messageTs: "1700000000.000200" },
+      client as unknown as WebClient,
+      db
+    );
+
+    expect(client.chat.update).toHaveBeenCalledWith(expect.objectContaining({ channel: "C1", ts: "1700000000.000200" }));
+  });
+
   it("残高が足りないとダブル・スプリットのボタンを出さず、押されても無視する", async () => {
     prepareShoe("8", "7", "8", "10");
     await start("BJ: $10"); // 残高 0

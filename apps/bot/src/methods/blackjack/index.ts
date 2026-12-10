@@ -314,7 +314,8 @@ export async function handleBlackjackAction(input: BlackjackActionInput, client:
     return;
   }
 
-  const ts = result.row.message_ts ?? input.messageTs;
+  // message_ts は投稿前の既定値が空文字なので、?? ではなく || で押されたメッセージに切り替える。
+  const ts = result.row.message_ts || input.messageTs;
   if (!ts) return;
   const { text, blocks } = renderTable(result.view);
   await client.chat.update({ channel: result.row.channel_id, ts, text, blocks } as never);
