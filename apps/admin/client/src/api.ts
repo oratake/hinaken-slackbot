@@ -40,9 +40,9 @@ export interface RankingEntry {
   balance: number;
 }
 
-export type GameId = "chohan" | "chinchiro";
+export type GameId = "chohan" | "chinchiro" | "blackjack";
 
-/** 勝負 1 回分(丁半・チンチロ共通の形。サーバーの Play にユーザー名とアイコンを足したもの) */
+/** 勝負 1 回分(丁半・チンチロ・ブラックジャック共通の形。サーバーの Play にユーザー名とアイコンを足したもの) */
 export interface Play {
   game: GameId;
   id: number;
@@ -63,11 +63,14 @@ export interface Play {
   dealer_hand: string | null;
   /** 親の役で決着した回は "" */
   player_hand: string | null;
+  /** ブラックジャックのみ。各ハンドとディーラーの札(JSON 文字列) */
+  player_cards: string | null;
+  dealer_cards: string | null;
 }
 
 export interface Dashboard {
   kpi: { totalPlays: number; activeUsers: number; totalBalance: number; totalUsers: number; grantCount: number };
-  daily: { date: string; chohan: number; chinchiro: number }[];
+  daily: { date: string; chohan: number; chinchiro: number; blackjack: number }[];
   topRanking: RankingEntry[];
   bigGames: Play[];
   recentPlays: Play[];

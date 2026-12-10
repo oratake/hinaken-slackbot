@@ -29,6 +29,7 @@
   /* グラフの系列色(丁半・チンチロ)。dataviz の既定パレットの 1・2 番で、色覚の検証済み */
   --color-series-chohan: var(--app-series-chohan);
   --color-series-chinchiro: var(--app-series-chinchiro);
+  --color-series-blackjack: var(--app-series-blackjack);
 
   --radius-control: 6px;
   --radius-card: 10px;
@@ -69,6 +70,7 @@
   --app-danger-soft: var(--color-red-50);
   --app-series-chohan: #257de0;
   --app-series-chinchiro: #f47230;
+  --app-series-blackjack: #00b894;
   color-scheme: light;
 }
 
@@ -88,6 +90,7 @@
   --app-danger-soft: color-mix(in oklab, var(--color-red-400) 15%, transparent);
   --app-series-chohan: #338ced;
   --app-series-chinchiro: #e76624;
+  --app-series-blackjack: #00a888;
   color-scheme: dark;
 }
 

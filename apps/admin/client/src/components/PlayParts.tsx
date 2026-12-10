@@ -55,7 +55,7 @@ export function PlayList({ plays, showUser = true }: { plays: Play[]; showUser?:
   return (
     <ul className="divide-y divide-border">
       {plays.map((p) => (
-        <li key={`${p.game}-${p.id}`} className="flex items-center gap-3 px-4 py-2.5">
+        <li key={`${p.game}-${p.id}-${p.outcome}`} className="flex items-center gap-3 px-4 py-2.5">
           <div className="min-w-0 flex-1">
             {showUser && (
               <UserChip userId={p.user_id} name={p.name} avatarUrl={p.avatar_url} className="max-w-full" />
@@ -84,13 +84,19 @@ export function PlayList({ plays, showUser = true }: { plays: Play[]; showUser?:
   );
 }
 
+const SERIES_DOT: Record<GameId, string> = {
+  chohan: "bg-series-chohan",
+  chinchiro: "bg-series-chinchiro",
+  blackjack: "bg-series-blackjack",
+};
+
 /** ゲーム名の小さなラベル。系列色の点を添えて、グラフの凡例と対応させる */
 export function GameTag({ game }: { game: GameId }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-fg-muted">
       <span
         aria-hidden
-        className={twMerge("size-2 rounded-full", game === "chohan" ? "bg-series-chohan" : "bg-series-chinchiro")}
+        className={twMerge("size-2 rounded-full", SERIES_DOT[game])}
       />
       {GAME_LABELS[game]}
     </span>

@@ -60,7 +60,7 @@ function UserBody({ data }: { data: UserPageData }) {
       </header>
 
       {!played ? (
-        <EmptyState icon={Dices} title="まだ遊んでいません" description="丁半かチンチロで遊ぶと、ここに成績が出ます" />
+        <EmptyState icon={Dices} title="まだ遊んでいません" description="丁半・チンチロ・ブラックジャックで遊ぶと、ここに成績が出ます" />
       ) : (
         <>
           <StatsTable stats={summary.stats} />
@@ -91,6 +91,7 @@ const STAT_COLUMNS: { key: GameId | "total"; label: string }[] = [
   { key: "total", label: "合計" },
   { key: "chohan", label: GAME_LABELS.chohan },
   { key: "chinchiro", label: GAME_LABELS.chinchiro },
+  { key: "blackjack", label: GAME_LABELS.blackjack },
 ];
 
 const STAT_ROWS: { label: string; render: (s: GameStats) => ReactNode }[] = [
@@ -253,6 +254,7 @@ const FILTERS: { id: HistoryFilter; label: string }[] = [
   { id: "all", label: "すべて" },
   { id: "chohan", label: GAME_LABELS.chohan },
   { id: "chinchiro", label: GAME_LABELS.chinchiro },
+  { id: "blackjack", label: GAME_LABELS.blackjack },
 ];
 
 function HistorySection({ history }: { history: UserPageData["history"] }) {
@@ -271,7 +273,8 @@ function HistorySection({ history }: { history: UserPageData["history"] }) {
           selectedKeys={[filter]}
           onSelectionChange={(keys) => {
             const [next] = keys;
-            if (next === "all" || next === "chohan" || next === "chinchiro") setFilter(next);
+            const found = FILTERS.find((f) => f.id === next);
+            if (found) setFilter(found.id);
           }}
           className="flex gap-0.5 rounded-control bg-surface-muted p-0.5"
         >
