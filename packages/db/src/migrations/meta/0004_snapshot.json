@@ -222,6 +222,11 @@
           "name": "omikuji",
           "type": "text",
           "notNull": false
+        },
+        "jackpot": {
+          "name": "jackpot",
+          "type": "integer",
+          "notNull": false
         }
       }
     },
@@ -334,6 +339,12 @@
           "type": "integer",
           "notNull": true
         },
+        "blessing_left": {
+          "name": "blessing_left",
+          "type": "integer",
+          "notNull": true,
+          "default": 0
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "text",
@@ -347,6 +358,47 @@
             "date"
           ],
           "name": "chinchiro_omikuji_user_id_date_pk"
+        }
+      }
+    },
+    "chinchiro_jackpot": {
+      "name": "chinchiro_jackpot",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pool": {
+          "name": "pool",
+          "type": "integer",
+          "notNull": true
+        },
+        "carry_cents": {
+          "name": "carry_cents",
+          "type": "integer",
+          "notNull": true
+        },
+        "last_user_id": {
+          "name": "last_user_id",
+          "type": "text",
+          "notNull": false
+        },
+        "last_amount": {
+          "name": "last_amount",
+          "type": "integer",
+          "notNull": false
+        },
+        "last_won_at": {
+          "name": "last_won_at",
+          "type": "text",
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "notNull": true
         }
       }
     }

@@ -9,6 +9,7 @@ export * from "./repositories/userBalanceRepository.js";
 export * from "./repositories/betHistoryRepository.js";
 export * from "./repositories/chinchiroHistoryRepository.js";
 export * from "./repositories/chinchiroOmikujiRepository.js";
+export * from "./repositories/chinchiroJackpotRepository.js";
 export * from "./repositories/playStatsRepository.js";
 export * from "./repositories/userProfileRepository.js";
 export * from "./repositories/fortuneResultRepository.js";

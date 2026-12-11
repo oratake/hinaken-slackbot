@@ -2,7 +2,8 @@
  * チンチロの「今日の賽」おみくじ。
  *
  * 引いた結果はユーザーごとに日本時間の 1 日固定で、その人のその日のチンチロにだけ効く。
- * 中身と確率は、くじ全体の子の期待値が公平な賽(-0.010)とほぼ同じ(-0.009)になるように決めてある。
+ * 中身と確率は、くじ全体の子の期待値が公平な賽(-0.010)とほぼ同じになるように決めてある。
+ * 超大吉「天運の賽」だけは少し子に甘く、くじ全体の平均は +0.005 ほどになる。
  */
 
 /** サイコロ 1〜6 の出やすさ(相対値)。 */
@@ -29,9 +30,26 @@ export interface Omikuji {
   /** 引かれやすさ(合計 100)。 */
   weight: number;
   effect: DiceEffect;
+  /** その日の最初の無料のくじでしか出ない(引き直しでは出ない)。 */
+  firstDrawOnly?: boolean;
+  /** 引いた直後から、子の勝ちが 2 倍になる勝負の数。 */
+  blessingGames?: number;
 }
 
+/** 超大吉「天運の賽」で勝ちが 2 倍になる勝負の数。 */
+export const BLESSING_GAMES = 30;
+
 export const OMIKUJI: readonly Omikuji[] = [
+  {
+    id: "tenun",
+    rank: "超大吉",
+    name: "天運の賽",
+    description: `この先${BLESSING_GAMES}勝負、子の勝ちが2倍(その日最初のくじでしか出ない)`,
+    weight: 3,
+    effect: {},
+    firstDrawOnly: true,
+    blessingGames: BLESSING_GAMES,
+  },
   {
     id: "kami",
     rank: "大吉",
@@ -77,7 +95,7 @@ export const OMIKUJI: readonly Omikuji[] = [
     rank: "末吉",
     name: "ただの賽",
     description: "いつもどおり",
-    weight: 20,
+    weight: 17,
     effect: {},
   },
   {
@@ -110,15 +128,19 @@ export function findOmikuji(id: string | null | undefined): Omikuji | undefined 
   return OMIKUJI.find((o) => o.id === id);
 }
 
-/** 重みに従って 1 枚引く。random は [0, 1) を返す関数。 */
-export function drawOmikuji(random: () => number = Math.random): Omikuji {
-  const total = OMIKUJI.reduce((s, o) => s + o.weight, 0);
+/**
+ * 重みに従って 1 枚引く。random は [0, 1) を返す関数。
+ * 引き直し(redraw)では、最初のくじでしか出ないもの(超大吉)を除いて引く。
+ */
+export function drawOmikuji(random: () => number = Math.random, redraw = false): Omikuji {
+  const pool = redraw ? OMIKUJI.filter((o) => !o.firstDrawOnly) : OMIKUJI;
+  const total = pool.reduce((s, o) => s + o.weight, 0);
   let r = random() * total;
-  for (const o of OMIKUJI) {
+  for (const o of pool) {
     r -= o.weight;
     if (r < 0) return o;
   }
-  return OMIKUJI[OMIKUJI.length - 1];
+  return pool[pool.length - 1];
 }
 
 /** 1 日に引き直せる回数。 */

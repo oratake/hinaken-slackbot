@@ -6,13 +6,15 @@ import {
   UserBalanceRepository,
   ChinchiroHistoryRepository,
   ChinchiroOmikujiRepository,
+  ChinchiroJackpotRepository,
   DEFAULT_BALANCE,
   jstDate,
 } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { MethodContext } from "./base.js";
 import { chinchiroMethod, evaluateHand } from "./chinchiro.js";
-import { MAX_REDRAWS, OMIKUJI, drawOmikuji, offeringFor } from "./chinchiroOmikuji.js";
+import { BLESSING_GAMES, MAX_REDRAWS, OMIKUJI, drawOmikuji, offeringFor } from "./chinchiroOmikuji.js";
+import { addOffering, contribute, jackpotPayout } from "./chinchiroJackpot.js";
 
 function setupDb() {
   const sqlite = new Database(":memory:");
@@ -35,7 +37,8 @@ function setupDb() {
       delta INTEGER NOT NULL,
       balance_after INTEGER NOT NULL,
       created_at TEXT NOT NULL,
-      omikuji TEXT
+      omikuji TEXT,
+      jackpot INTEGER
     );
     CREATE TABLE IF NOT EXISTS chinchiro_omikuji (
       user_id TEXT NOT NULL,
@@ -44,8 +47,18 @@ function setupDb() {
       redraws INTEGER NOT NULL,
       first_balance INTEGER NOT NULL,
       offering_total INTEGER NOT NULL,
+      blessing_left INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL,
       PRIMARY KEY (user_id, date)
+    );
+    CREATE TABLE IF NOT EXISTS chinchiro_jackpot (
+      id INTEGER PRIMARY KEY,
+      pool INTEGER NOT NULL,
+      carry_cents INTEGER NOT NULL,
+      last_user_id TEXT,
+      last_amount INTEGER,
+      last_won_at TEXT,
+      updated_at TEXT NOT NULL
     );
   `);
   return { db, sqlite };
@@ -204,10 +217,18 @@ describe("chinchiro omikuji table", () => {
   });
 
   it("draws by weight", () => {
-    expect(drawOmikuji(() => 0).id).toBe("kami");
-    expect(drawOmikuji(() => 0.049).id).toBe("kami");
-    expect(drawOmikuji(() => 0.05).id).toBe("kaketa");
+    expect(drawOmikuji(() => 0).id).toBe("tenun");
+    expect(drawOmikuji(() => 0.029).id).toBe("tenun");
+    expect(drawOmikuji(() => 0.03).id).toBe("kami");
+    expect(drawOmikuji(() => 0.079).id).toBe("kami");
+    expect(drawOmikuji(() => 0.08).id).toBe("kaketa");
     expect(drawOmikuji(() => 0.999).id).toBe("tanki");
+  });
+
+  it("超大吉 only comes from the first draw, not from redraws", () => {
+    expect(drawOmikuji(() => 0, true).id).toBe("kami");
+    expect(drawOmikuji(() => 0.999, true).id).toBe("tanki");
+    for (let i = 0; i < 100; i++) expect(drawOmikuji(() => i / 100, true).id).not.toBe("tenun");
   });
 
   it("offering doubles its minimum and rate per redraw", () => {
@@ -223,6 +244,29 @@ describe("chinchiro omikuji table", () => {
     // 端数は切り上げ
     expect(offeringFor(1, 30, 30)).toBe(2);
     expect(() => offeringFor(MAX_REDRAWS + 1, 10, 10)).toThrow(RangeError);
+  });
+});
+
+describe("chinchiro jackpot rules", () => {
+  const empty = { pool: 0, carry_cents: 0, last_user_id: null, last_amount: null, last_won_at: null };
+
+  it("adds 5% of losses, carrying fractions in cents", () => {
+    let s = contribute(empty, 1);
+    expect(s).toMatchObject({ pool: 0, carry_cents: 5 });
+    for (let i = 0; i < 19; i++) s = contribute(s, 1);
+    expect(s).toMatchObject({ pool: 1, carry_cents: 0 });
+    expect(contribute(empty, 1000)).toMatchObject({ pool: 50, carry_cents: 0 });
+    expect(contribute(empty, 0)).toBe(empty);
+  });
+
+  it("adds offerings in full", () => {
+    expect(addOffering({ ...empty, pool: 7 }, 8).pool).toBe(15);
+  });
+
+  it("pays at least $20 and at most 100x the bet", () => {
+    expect(jackpotPayout(500, 10)).toEqual({ payout: 500, poolAfter: 0 });
+    expect(jackpotPayout(5, 10)).toEqual({ payout: 20, poolAfter: 0 });
+    expect(jackpotPayout(500, 1)).toEqual({ payout: 100, poolAfter: 400 });
   });
 });
 
@@ -250,7 +294,7 @@ describe("chinchiro omikuji command", () => {
   const fixRandom = (r: number) => vi.spyOn(Math, "random").mockReturnValue(r);
 
   it("draws the first omikuji for free and keeps it for the day", async () => {
-    fixRandom(0);
+    fixRandom(0.04);
     const first = await run("チンチロ：おみくじ");
     expect(first?.username).toBe("賽の神社");
     expect(first?.text).toContain("【大吉】神の賽");
@@ -342,11 +386,159 @@ describe("chinchiro omikuji command", () => {
     expect(h.outcome).toBe("win");
   });
 
+  it("超大吉 doubles wins for the next 30 games, counting every game", async () => {
+    fixRandom(0);
+    const drawn = await run("チンチロ：おみくじ");
+    expect(drawn?.text).toContain("【超大吉】天運の賽");
+    expect(drawn?.text).toContain(`天運 あと${BLESSING_GAMES}回`);
+    expect(row()?.blessing_left).toBe(BLESSING_GAMES);
+    vi.restoreAllMocks();
+
+    mockDice(2, 2, 3, /* player */ 5, 5, 6);
+    await run("チンチロ: $4");
+    const text = (postMessage.mock.calls[0][0] as { text: string }).text;
+    expect(text).toContain(`今日の賽: 【超大吉】天運の賽 天運 あと${BLESSING_GAMES - 1}回`);
+    expect(text).toContain("子の勝ち :tada: 1倍付け 天運で2倍 +$8 / 軍資金 $18");
+    vi.restoreAllMocks();
+
+    // 負けは 2 倍にならないが、回数は減る
+    mockDice(2, 2, 5, /* player */ 1, 1, 3);
+    await run("チンチロ: $2");
+    expect(balance()).toBe(16);
+    expect(row()?.blessing_left).toBe(BLESSING_GAMES - 2);
+  });
+
+  it("the blessing runs out", async () => {
+    new ChinchiroOmikujiRepository(db).save({
+      user_id: "U123",
+      date: today(),
+      omikuji: "tenun",
+      redraws: 0,
+      first_balance: 10,
+      offering_total: 0,
+      blessing_left: 1,
+    });
+    mockDice(2, 2, 3, 5, 5, 6, /* next game */ 2, 2, 3, 5, 5, 6);
+    await run("チンチロ: $1");
+    await run("チンチロ: $1");
+    expect(balance()).toBe(DEFAULT_BALANCE + 2 + 1);
+    expect(row()?.blessing_left).toBe(0);
+    const text = (postMessage.mock.calls[1][0] as { text: string }).text;
+    expect(text).not.toContain("天運 あと");
+    expect(text).not.toContain("天運で2倍");
+    expect(text).toContain("子の勝ち :tada: 1倍付け +$1");
+  });
+
+  it("redrawing 超大吉 gives up the blessing", async () => {
+    fixRandom(0);
+    await run("チンチロ：おみくじ");
+    await run("チンチロ：引き直し");
+    expect(row()).toMatchObject({ omikuji: "kami", blessing_left: 0 });
+  });
+
   it("bets without an omikuji use fair dice and record null", async () => {
     mockDice(2, 2, 3, 5, 5, 6);
     await run("チンチロ: $2");
     const text = (postMessage.mock.calls[0][0] as { text: string }).text;
     expect(text).not.toContain("今日の賽");
     expect(new ChinchiroHistoryRepository(db).listByUser("U123")[0].omikuji).toBeNull();
+  });
+});
+
+describe("chinchiro jackpot", () => {
+  let db: ReturnType<typeof drizzle<typeof schema>>;
+  let sqlite: Database.Database;
+  let postMessage: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    ({ db, sqlite } = setupDb());
+    postMessage = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    sqlite.close();
+  });
+
+  const pot = () => new ChinchiroJackpotRepository(db).get();
+  const setPool = (pool: number) =>
+    new ChinchiroJackpotRepository(db).save({ pool, carry_cents: 0, last_user_id: null, last_amount: null, last_won_at: null });
+  const balance = () => new UserBalanceRepository(db).get("U123");
+  const run = (text: string) => chinchiroMethod.execute(text, makeCtx(db, postMessage));
+  const text = (i = 0) => (postMessage.mock.calls[i][0] as { text: string }).text;
+
+  it("player ピンゾロ + 神の賽 1 opens the offering box", async () => {
+    setPool(300);
+    mockDice(2, 2, 3, /* player */ 1, 1, 1, /* 神の賽 */ 1);
+    await run("チンチロ: $5");
+    expect(text()).toContain("神の賽: :dice-1: 賽銭箱が開いた！ +$300");
+    expect(text()).toContain("子の勝ち :tada: 5倍付け +$25 / 軍資金 $335");
+    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect((postMessage.mock.calls[1][0] as { username: string }).username).toBe("賽の神社");
+    expect(text(1)).toContain("$300 を受け取りました(賽銭箱の残り $0)");
+    expect(balance()).toBe(335);
+    expect(pot()).toMatchObject({ pool: 0, last_user_id: "U123", last_amount: 300 });
+    const h = new ChinchiroHistoryRepository(db).listByUser("U123")[0];
+    expect(h).toMatchObject({ outcome: "win", delta: 325, jackpot: 300, balance_after: 335 });
+  });
+
+  it("a small bet takes at most 100x and leaves the rest", async () => {
+    setPool(500);
+    mockDice(2, 2, 3, 1, 1, 1, 1);
+    await run("チンチロ: $1");
+    expect(balance()).toBe(DEFAULT_BALANCE + 5 + 100);
+    expect(pot().pool).toBe(400);
+  });
+
+  it("an empty box still pays the $20 minimum", async () => {
+    mockDice(2, 2, 3, 1, 1, 1, 1);
+    await run("チンチロ: $1");
+    expect(balance()).toBe(DEFAULT_BALANCE + 5 + 20);
+    expect(pot().pool).toBe(0);
+  });
+
+  it("神の賽 other than 1 does not open it", async () => {
+    setPool(300);
+    mockDice(2, 2, 3, 1, 1, 1, 4);
+    await run("チンチロ: $5");
+    expect(text()).toContain("神の賽: :dice-4: 賽銭箱は開かなかった");
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(balance()).toBe(DEFAULT_BALANCE + 25);
+    expect(pot().pool).toBe(300);
+    expect(new ChinchiroHistoryRepository(db).listByUser("U123")[0].jackpot).toBeNull();
+  });
+
+  it("only the player's ピンゾロ rolls 神の賽", async () => {
+    // 親のピンゾロ: 神の賽は振らない(振ったら dice exhausted で落ちる)
+    mockDice(1, 1, 1);
+    await run("チンチロ: $1");
+    expect(text()).not.toContain("神の賽");
+  });
+
+  it("losses and redraw offerings go into the box", async () => {
+    new UserBalanceRepository(db).set("U123", 1000);
+    mockDice(2, 2, 5, /* player */ 1, 1, 3);
+    await run("チンチロ: $100");
+    expect(pot()).toMatchObject({ pool: 5, carry_cents: 0 });
+    vi.restoreAllMocks();
+
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    await run("チンチロ：おみくじ");
+    await run("チンチロ：引き直し"); // 5% × $900 = $45
+    expect(pot().pool).toBe(50);
+  });
+
+  it("shows the box and the last winner", async () => {
+    expect(chinchiroMethod.match("チンチロ：賽銭箱")).toBe(true);
+    setPool(42);
+    const res = await run("チンチロ：賽銭箱");
+    expect(res?.username).toBe("賽の神社");
+    expect(res?.text).toContain("賽銭箱: $42");
+    expect(res?.text).not.toContain("前回");
+
+    mockDice(2, 2, 3, 1, 1, 1, 1);
+    await run("チンチロ: $1");
+    const after = await run("チンチロ：賽銭箱");
+    expect(after?.text).toContain("前回: <@U123> が $42");
   });
 });

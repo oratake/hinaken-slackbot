@@ -58,6 +58,8 @@ export const chinchiroHistory = sqliteTable("chinchiro_history", {
   created_at: text("created_at").notNull(),
   /** その回に効いていた「今日の賽」の id。くじを引いていない日と貸付の行は null。 */
   omikuji: text("omikuji"),
+  /** 賽銭箱のジャックポットで受け取った額(delta に含む)。当たっていない回は null。 */
+  jackpot: integer("jackpot"),
 });
 
 /** 占いのためにユーザーが登録するプロフィール(誕生日・名前占い用の名前)。 */
@@ -108,10 +110,29 @@ export const chinchiroOmikuji = sqliteTable(
     first_balance: integer("first_balance").notNull(),
     /** その日に払った賽銭の合計。 */
     offering_total: integer("offering_total").notNull(),
+    /** 超大吉「天運の賽」で、勝ちが 2 倍になる残りの勝負数。 */
+    blessing_left: integer("blessing_left").notNull().default(0),
     updated_at: text("updated_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.user_id, t.date] })],
 );
+
+/**
+ * 賽の神社の賽銭箱(全体で 1 行、id = 1)。
+ * 引き直しの賽銭と、子が負けた額の一部が貯まり、ジャックポットで払い出される。
+ */
+export const chinchiroJackpot = sqliteTable("chinchiro_jackpot", {
+  id: integer("id").primaryKey(),
+  /** 賽銭箱の額(ドル)。 */
+  pool: integer("pool").notNull(),
+  /** $1 に満たない積み立ての端数(セント)。 */
+  carry_cents: integer("carry_cents").notNull(),
+  /** 最後に当てたユーザー・額・日時。まだ誰も当てていなければ null。 */
+  last_user_id: text("last_user_id"),
+  last_amount: integer("last_amount"),
+  last_won_at: text("last_won_at"),
+  updated_at: text("updated_at").notNull(),
+});
 
 export type AllowedChannelRow = typeof allowedChannels.$inferSelect;
 export type BotMethodRow = typeof botMethods.$inferSelect;
@@ -123,3 +144,4 @@ export type ChinchiroHistoryRow = typeof chinchiroHistory.$inferSelect;
 export type UserProfileRow = typeof userProfiles.$inferSelect;
 export type FortuneResultRow = typeof fortuneResults.$inferSelect;
 export type ChinchiroOmikujiRow = typeof chinchiroOmikuji.$inferSelect;
+export type ChinchiroJackpotRow = typeof chinchiroJackpot.$inferSelect;

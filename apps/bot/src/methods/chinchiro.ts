@@ -1,4 +1,10 @@
-import { UserBalanceRepository, ChinchiroHistoryRepository, ChinchiroOmikujiRepository, jstDate } from "@slackbot/db";
+import {
+  UserBalanceRepository,
+  ChinchiroHistoryRepository,
+  ChinchiroOmikujiRepository,
+  ChinchiroJackpotRepository,
+  jstDate,
+} from "@slackbot/db";
 import type { BotMethod, MethodContext, MethodResult } from "./base.js";
 import {
   MAX_REDRAWS,
@@ -10,11 +16,20 @@ import {
   type DieWeights,
   type Omikuji,
 } from "./chinchiroOmikuji.js";
+import {
+  JACKPOT_BET_CAP,
+  JACKPOT_DIE_FACE,
+  JACKPOT_MINIMUM,
+  addOffering,
+  contribute,
+  jackpotPayout,
+} from "./chinchiroJackpot.js";
 
 const BET_RE = /^チンチロ(?:リン)?[:：]\s*\$\s*(\d+)\s*$/;
 const BALANCE_RE = /^チンチロ(?:リン)?[:：]\s*軍資金\s*$/;
 const OMIKUJI_RE = /^チンチロ(?:リン)?[:：]\s*おみくじ\s*$/;
 const REDRAW_RE = /^チンチロ(?:リン)?[:：]\s*引き直し\s*$/;
+const JACKPOT_RE = /^チンチロ(?:リン)?[:：]\s*賽銭箱\s*$/;
 
 /** 勝負の結果を配信する胴元(通常返信の差出人)。 */
 const HOUSE_USERNAME = "地下チンチロ会場";
@@ -153,6 +168,11 @@ type Settlement =
       /** 精算後(貸付前)の残高。 */
       balanceAfterBet: number;
       granted: boolean;
+      omikuji: Omikuji | undefined;
+      /** 超大吉「天運の賽」が効いた勝負なら、この勝負のあとに残る回数。効いていなければ null。 */
+      blessingLeft: number | null;
+      /** 子がピンゾロで勝ったときに振った神の賽と、受け取った額(はずれは 0)。振っていなければ null。 */
+      jackpot: { die: number; payout: number; poolAfter: number } | null;
     };
 
 /** 親と子の役から勝敗と倍率を決める(子から見た結果)。 */
@@ -177,7 +197,7 @@ export const chinchiroMethod: BotMethod = {
 
   match(text: string): boolean {
     const t = text.trim();
-    return BET_RE.test(t) || BALANCE_RE.test(t) || OMIKUJI_RE.test(t) || REDRAW_RE.test(t);
+    return BET_RE.test(t) || BALANCE_RE.test(t) || OMIKUJI_RE.test(t) || REDRAW_RE.test(t) || JACKPOT_RE.test(t);
   },
 
   async execute(text: string, ctx: MethodContext): Promise<MethodResult | void> {
@@ -196,6 +216,10 @@ export const chinchiroMethod: BotMethod = {
       return { ...omikujiReply(ctx, userId, REDRAW_RE.test(t)), username: SHRINE_USERNAME, iconEmoji: SHRINE_ICON_EMOJI };
     }
 
+    if (JACKPOT_RE.test(t)) {
+      return { text: jackpotInfo(ctx), username: SHRINE_USERNAME, iconEmoji: SHRINE_ICON_EMOJI };
+    }
+
     const m = BET_RE.exec(t);
     if (!m) return { text: "不正な入力です。" };
     if (!userId || !channelId) return { text: "ユーザーを特定できませんでした。" };
@@ -205,12 +229,18 @@ export const chinchiroMethod: BotMethod = {
 
     const balanceRepo = new UserBalanceRepository(ctx.db);
     const historyRepo = new ChinchiroHistoryRepository(ctx.db);
-    const omikuji = findOmikuji(new ChinchiroOmikujiRepository(ctx.db).get(userId, jstDate(new Date()))?.omikuji);
-    const effect: DiceEffect = omikuji?.effect ?? {};
+    const omikujiRepo = new ChinchiroOmikujiRepository(ctx.db);
+    const jackpotRepo = new ChinchiroJackpotRepository(ctx.db);
+    const today = jstDate(new Date());
 
     const settlement = ctx.db.transaction((): Settlement => {
       const balance = balanceRepo.get(userId);
       if (bet > balance) return { insufficient: true, balance };
+
+      const omikujiRow = omikujiRepo.get(userId, today);
+      const omikuji = findOmikuji(omikujiRow?.omikuji);
+      const effect: DiceEffect = omikuji?.effect ?? {};
+      const blessed = omikujiRow !== undefined && omikujiRow.blessing_left > 0;
 
       // 親(Bot)が先に振る。
       // ピンゾロ・ゾロ目・シゴロ → 親の総取り / ヒフミ・目なし → 親の総負け。
@@ -235,13 +265,45 @@ export const chinchiroMethod: BotMethod = {
       }
 
       // 負けは手持ちの軍資金を上限とする(マイナスにはならない)。
+      // 天運の賽が効いている間は、勝ちが 2 倍。
       const delta =
         result.outcome === "win"
-          ? bet * result.multiplier
+          ? bet * result.multiplier * (blessed ? 2 : 1)
           : result.outcome === "lose"
             ? -Math.min(bet * result.multiplier, balance)
             : 0;
-      const balanceAfterBet = balance + delta;
+
+      // 賽銭箱: 負けた額の一部が貯まる。子がピンゾロで勝ったら神の賽を振る。
+      let pot = jackpotRepo.get();
+      if (delta < 0) pot = contribute(pot, -delta);
+      let jackpot: { die: number; payout: number; poolAfter: number } | null = null;
+      if (result.outcome === "win" && player?.hand.kind === "pinzoro") {
+        const die = rollDie();
+        let payout = 0;
+        if (die === JACKPOT_DIE_FACE) {
+          const paid = jackpotPayout(pot.pool, bet);
+          payout = paid.payout;
+          pot = {
+            ...pot,
+            pool: paid.poolAfter,
+            last_user_id: userId,
+            last_amount: payout,
+            last_won_at: new Date().toISOString(),
+          };
+        }
+        jackpot = { die, payout, poolAfter: pot.pool };
+      }
+      if (delta < 0 || jackpot?.payout) jackpotRepo.save(pot);
+
+      let blessingLeft: number | null = null;
+      if (blessed && omikujiRow) {
+        const { updated_at: _updatedAt, ...row } = omikujiRow;
+        blessingLeft = row.blessing_left - 1;
+        omikujiRepo.save({ ...row, blessing_left: blessingLeft });
+      }
+
+      const totalDelta = delta + (jackpot?.payout ?? 0);
+      const balanceAfterBet = balance + totalDelta;
 
       historyRepo.record({
         user_id: userId,
@@ -252,9 +314,10 @@ export const chinchiroMethod: BotMethod = {
         player_rolls: player?.rolls ?? [],
         player_hand: player?.hand.kind ?? "",
         outcome: result.outcome,
-        delta,
+        delta: totalDelta,
         balance_after: balanceAfterBet,
         omikuji: omikuji?.id ?? null,
+        jackpot: jackpot?.payout || null,
       });
 
       let finalBalance = balanceAfterBet;
@@ -286,6 +349,9 @@ export const chinchiroMethod: BotMethod = {
         delta,
         balanceAfterBet,
         granted,
+        omikuji,
+        blessingLeft,
+        jackpot,
       };
     });
 
@@ -297,17 +363,32 @@ export const chinchiroMethod: BotMethod = {
       };
     }
 
+    const { omikuji, blessingLeft, jackpot } = settlement;
     const lines = [`<@${userId}> 賭け金 ${fmt(bet)}`];
-    if (omikuji) lines.push(`今日の賽: ${omikujiLabel(omikuji)}`);
+    if (omikuji) {
+      lines.push(
+        blessingLeft === null
+          ? `今日の賽: ${omikujiLabel(omikuji)}`
+          : `今日の賽: ${omikujiLabel(omikuji)} 天運 あと${blessingLeft}回`,
+      );
+    }
     lines.push(`親: ${formatTurn(settlement.dealer)}`);
     if (settlement.player) {
       lines.push(`子: ${formatTurn(settlement.player)}`);
     } else {
       lines.push(`子: (親の${settlement.dealer.hand.label}で決着)`);
     }
+    if (jackpot) {
+      lines.push(
+        jackpot.payout > 0
+          ? `神の賽: ${diceEmoji([jackpot.die])} 賽銭箱が開いた！ +${fmt(jackpot.payout)}`
+          : `神の賽: ${diceEmoji([jackpot.die])} 賽銭箱は開かなかった`,
+      );
+    }
     const balanceText = `軍資金 ${fmt(settlement.balanceAfterBet)}`;
     if (settlement.outcome === "win") {
-      lines.push(`子の勝ち :tada: ${settlement.multiplier}倍付け +${fmt(settlement.delta)} / ${balanceText}`);
+      const blessing = blessingLeft === null ? "" : " 天運で2倍";
+      lines.push(`子の勝ち :tada: ${settlement.multiplier}倍付け${blessing} +${fmt(settlement.delta)} / ${balanceText}`);
     } else if (settlement.outcome === "lose") {
       lines.push(`親の勝ち ${settlement.multiplier}倍付け -${fmt(-settlement.delta)} / ${balanceText}`);
     } else {
@@ -321,6 +402,15 @@ export const chinchiroMethod: BotMethod = {
       icon_emoji: HOUSE_ICON_EMOJI,
     } as never);
 
+    if (jackpot && jackpot.payout > 0) {
+      await ctx.client.chat.postMessage({
+        channel: channelId,
+        text: `:shinto_shrine: <@${userId}> が賽銭箱を開けました！ ${fmt(jackpot.payout)} を受け取りました(賽銭箱の残り ${fmt(jackpot.poolAfter)})`,
+        username: SHRINE_USERNAME,
+        icon_emoji: SHRINE_ICON_EMOJI,
+      } as never);
+    }
+
     if (settlement.granted) {
       await ctx.client.chat.postMessage({
         channel: channelId,
@@ -332,8 +422,22 @@ export const chinchiroMethod: BotMethod = {
   },
 };
 
-function describe(o: Omikuji): string {
-  return `${omikujiLabel(o)}\n${o.description}`;
+function describe(o: Omikuji, blessingLeft = 0): string {
+  const blessing = blessingLeft > 0 ? `\n天運 あと${blessingLeft}回` : "";
+  return `${omikujiLabel(o)}\n${o.description}${blessing}`;
+}
+
+/** `チンチロ：賽銭箱` の返信。 */
+function jackpotInfo(ctx: MethodContext): string {
+  const pot = new ChinchiroJackpotRepository(ctx.db).get();
+  const lines = [
+    `賽銭箱: ${fmt(pot.pool)}`,
+    `子がピンゾロで勝つと神の賽を振り、${JACKPOT_DIE_FACE}が出たら賽銭箱を受け取れます(賭け金の${JACKPOT_BET_CAP}倍まで、最低 ${fmt(JACKPOT_MINIMUM)})。`,
+  ];
+  if (pot.last_user_id && pot.last_amount !== null && pot.last_won_at) {
+    lines.push(`前回: <@${pot.last_user_id}> が ${fmt(pot.last_amount)}(${jstDate(new Date(pot.last_won_at))})`);
+  }
+  return lines.join("\n");
 }
 
 /** 次の引き直しの案内。引き直せないときは理由を返す。 */
@@ -354,6 +458,7 @@ function omikujiReply(ctx: MethodContext, userId: string, redraw: boolean): Meth
   const today = jstDate(new Date());
   const balanceRepo = new UserBalanceRepository(ctx.db);
   const omikujiRepo = new ChinchiroOmikujiRepository(ctx.db);
+  const jackpotRepo = new ChinchiroJackpotRepository(ctx.db);
 
   return ctx.db.transaction((): MethodResult => {
     const balance = balanceRepo.get(userId);
@@ -361,16 +466,29 @@ function omikujiReply(ctx: MethodContext, userId: string, redraw: boolean): Meth
 
     if (!row) {
       const drawn = drawOmikuji();
-      omikujiRepo.save({ user_id: userId, date: today, omikuji: drawn.id, redraws: 0, first_balance: balance, offering_total: 0 });
+      const blessingLeft = drawn.blessingGames ?? 0;
+      omikujiRepo.save({
+        user_id: userId,
+        date: today,
+        omikuji: drawn.id,
+        redraws: 0,
+        first_balance: balance,
+        offering_total: 0,
+        blessing_left: blessingLeft,
+      });
       return {
-        text: [`<@${userId}> 今日の賽は…`, describe(drawn), redrawGuide(0, balance, balance)].join("\n"),
+        text: [`<@${userId}> 今日の賽は…`, describe(drawn, blessingLeft), redrawGuide(0, balance, balance)].join("\n"),
       };
     }
 
     const current = findOmikuji(row.omikuji) ?? drawOmikuji();
     if (!redraw) {
       return {
-        text: [`<@${userId}> 今日の賽`, describe(current), redrawGuide(row.redraws, row.first_balance, balance)].join("\n"),
+        text: [
+          `<@${userId}> 今日の賽`,
+          describe(current, row.blessing_left),
+          redrawGuide(row.redraws, row.first_balance, balance),
+        ].join("\n"),
       };
     }
 
@@ -388,7 +506,9 @@ function omikujiReply(ctx: MethodContext, userId: string, redraw: boolean): Meth
 
     const after = balance - cost;
     balanceRepo.set(userId, after);
-    const drawn = drawOmikuji();
+    jackpotRepo.save(addOffering(jackpotRepo.get(), cost));
+    // 引き直しでは超大吉は出ない。天運の賽を引き直したら、残りの回数も消える。
+    const drawn = drawOmikuji(Math.random, true);
     omikujiRepo.save({
       user_id: userId,
       date: today,
@@ -396,10 +516,11 @@ function omikujiReply(ctx: MethodContext, userId: string, redraw: boolean): Meth
       redraws: n,
       first_balance: row.first_balance,
       offering_total: row.offering_total + cost,
+      blessing_left: 0,
     });
     return {
       text: [
-        `<@${userId}> 賽銭 ${fmt(cost)} を納めました(軍資金 ${fmt(after)})`,
+        `<@${userId}> 賽銭 ${fmt(cost)} を納めました(軍資金 ${fmt(after)})。賽銭は賽銭箱に貯まります。`,
         "今日の賽は…",
         describe(drawn),
         redrawGuide(n, row.first_balance, after),

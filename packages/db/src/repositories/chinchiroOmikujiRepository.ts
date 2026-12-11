@@ -2,7 +2,8 @@ import { and, eq } from "drizzle-orm";
 import type { DrizzleDB } from "../types.js";
 import { chinchiroOmikuji, type ChinchiroOmikujiRow } from "../schema.js";
 
-export type ChinchiroOmikujiEntry = Omit<ChinchiroOmikujiRow, "updated_at">;
+/** 保存する内容。blessing_left は省くと 0。 */
+export type ChinchiroOmikujiEntry = Omit<typeof chinchiroOmikuji.$inferInsert, "updated_at">;
 
 export class ChinchiroOmikujiRepository {
   constructor(private db: DrizzleDB) {}
