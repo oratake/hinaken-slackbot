@@ -7,9 +7,9 @@ import { composeTemplate } from "./template.js";
 import { FORTUNE_KINDS, tell, type FortuneFacts, type FortuneKindInfo } from "./tellers.js";
 import type { FortuneWriter } from "./writer.js";
 
-/** 占いの返信の差出人(仮のキャラクター名とアイコン)。 */
+/** 占いの返信の差出人(キャラクター名とアイコン)。アイコンは Slack のカスタム絵文字。 */
 const FORTUNE_USERNAME = "占いの館";
-const FORTUNE_ICON_EMOJI = ":crystal_ball:";
+const FORTUNE_ICON_EMOJI = ":mesugaki:";
 
 const FORTUNE_RE = /^占い(?:\s*[:：]\s*([\s\S]*))?$/;
 const BIRTHDAY_RE = /^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/;

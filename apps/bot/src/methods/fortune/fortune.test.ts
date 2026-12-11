@@ -244,7 +244,7 @@ describe("fortuneMethod", () => {
     const res = await method.execute("占い", makeCtx(db));
     expect(res?.text).toContain("占い: おみくじ");
     expect(res?.username).toBe("占いの館");
-    expect(res?.iconEmoji).toBe(":crystal_ball:");
+    expect(res?.iconEmoji).toBe(":mesugaki:");
   });
 
   it("asks for a birthday before zodiac, then works after registering", async () => {
