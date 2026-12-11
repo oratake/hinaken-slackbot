@@ -1,0 +1,310 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "0003",
+  "prevId": "0002",
+  "tables": {
+    "allowed_channels": {
+      "name": "allowed_channels",
+      "columns": {
+        "channel_id": {
+          "name": "channel_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "channel_name": {
+          "name": "channel_name",
+          "type": "text",
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "notNull": true,
+          "default": 1
+        }
+      }
+    },
+    "bot_methods": {
+      "name": "bot_methods",
+      "columns": {
+        "method_id": {
+          "name": "method_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "notNull": true,
+          "default": 1
+        }
+      }
+    },
+    "app_settings": {
+      "name": "app_settings",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "notNull": true
+        }
+      }
+    },
+    "processed_events": {
+      "name": "processed_events",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "text",
+          "notNull": true
+        }
+      }
+    },
+    "user_balances": {
+      "name": "user_balances",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "balance": {
+          "name": "balance",
+          "type": "integer",
+          "notNull": true
+        }
+      }
+    },
+    "bet_history": {
+      "name": "bet_history",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "notNull": true
+        },
+        "channel_id": {
+          "name": "channel_id",
+          "type": "text",
+          "notNull": true
+        },
+        "bet": {
+          "name": "bet",
+          "type": "integer",
+          "notNull": true
+        },
+        "pick": {
+          "name": "pick",
+          "type": "text",
+          "notNull": true
+        },
+        "die1": {
+          "name": "die1",
+          "type": "integer",
+          "notNull": true
+        },
+        "die2": {
+          "name": "die2",
+          "type": "integer",
+          "notNull": true
+        },
+        "sum": {
+          "name": "sum",
+          "type": "integer",
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "notNull": true
+        },
+        "balance_after": {
+          "name": "balance_after",
+          "type": "integer",
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "notNull": true
+        }
+      }
+    },
+    "chinchiro_history": {
+      "name": "chinchiro_history",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "notNull": true
+        },
+        "channel_id": {
+          "name": "channel_id",
+          "type": "text",
+          "notNull": true
+        },
+        "bet": {
+          "name": "bet",
+          "type": "integer",
+          "notNull": true
+        },
+        "dealer_rolls": {
+          "name": "dealer_rolls",
+          "type": "text",
+          "notNull": true
+        },
+        "dealer_hand": {
+          "name": "dealer_hand",
+          "type": "text",
+          "notNull": true
+        },
+        "player_rolls": {
+          "name": "player_rolls",
+          "type": "text",
+          "notNull": true
+        },
+        "player_hand": {
+          "name": "player_hand",
+          "type": "text",
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "notNull": true
+        },
+        "delta": {
+          "name": "delta",
+          "type": "integer",
+          "notNull": true
+        },
+        "balance_after": {
+          "name": "balance_after",
+          "type": "integer",
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "notNull": true
+        }
+      }
+    },
+    "user_profiles": {
+      "name": "user_profiles",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "birthday": {
+          "name": "birthday",
+          "type": "text",
+          "notNull": false
+        },
+        "fortune_name": {
+          "name": "fortune_name",
+          "type": "text",
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "notNull": true
+        }
+      }
+    },
+    "fortune_results": {
+      "name": "fortune_results",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "text",
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "notNull": true
+        },
+        "facts": {
+          "name": "facts",
+          "type": "text",
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "notNull": true
+        }
+      },
+      "compositePrimaryKeys": {
+        "fortune_results_user_id_date_kind_pk": {
+          "columns": [
+            "user_id",
+            "date",
+            "kind"
+          ],
+          "name": "fortune_results_user_id_date_kind_pk"
+        }
+      }
+    }
+  },
+  "views": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {},
+    "foreignKeys": {}
+  }
+}

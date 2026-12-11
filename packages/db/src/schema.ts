@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, primaryKey } from "drizzle-orm/sqlite-core";
 
 export const allowedChannels = sqliteTable("allowed_channels", {
   channel_id: text("channel_id").primaryKey(),
@@ -58,6 +58,39 @@ export const chinchiroHistory = sqliteTable("chinchiro_history", {
   created_at: text("created_at").notNull(),
 });
 
+/** 占いのためにユーザーが登録するプロフィール(誕生日・名前占い用の名前)。 */
+export const userProfiles = sqliteTable("user_profiles", {
+  user_id: text("user_id").primaryKey(),
+  /** YYYY-MM-DD。未登録なら null。 */
+  birthday: text("birthday"),
+  /** 名前占いに使う名前。未登録なら null。 */
+  fortune_name: text("fortune_name"),
+  updated_at: text("updated_at").notNull(),
+});
+
+/**
+ * 占いの結果。ユーザー × 日付(JST) × 占いの種類で 1 件。
+ * その日のうちは保存済みの文章を返すことで「1 日固定」を実現する。
+ */
+export const fortuneResults = sqliteTable(
+  "fortune_results",
+  {
+    user_id: text("user_id").notNull(),
+    /** JST の日付 (YYYY-MM-DD)。 */
+    date: text("date").notNull(),
+    /** omikuji / tarot / zodiac / numerology / name */
+    kind: text("kind").notNull(),
+    /** 計算で決めた結果(運勢・カード・★など)。JSON。 */
+    facts: text("facts").notNull(),
+    /** Slack に返した文章。 */
+    text: text("text").notNull(),
+    /** "ai" (Claude が生成) / "template" (部品の組み合わせ) */
+    source: text("source").notNull(),
+    created_at: text("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.date, t.kind] })]
+);
+
 export type AllowedChannelRow = typeof allowedChannels.$inferSelect;
 export type BotMethodRow = typeof botMethods.$inferSelect;
 export type AppSettingRow = typeof appSettings.$inferSelect;
@@ -65,3 +98,5 @@ export type ProcessedEventRow = typeof processedEvents.$inferSelect;
 export type UserBalanceRow = typeof userBalances.$inferSelect;
 export type BetHistoryRow = typeof betHistory.$inferSelect;
 export type ChinchiroHistoryRow = typeof chinchiroHistory.$inferSelect;
+export type UserProfileRow = typeof userProfiles.$inferSelect;
+export type FortuneResultRow = typeof fortuneResults.$inferSelect;
