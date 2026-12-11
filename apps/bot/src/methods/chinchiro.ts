@@ -1,12 +1,28 @@
-import { UserBalanceRepository, ChinchiroHistoryRepository } from "@slackbot/db";
+import { UserBalanceRepository, ChinchiroHistoryRepository, ChinchiroOmikujiRepository, jstDate } from "@slackbot/db";
 import type { BotMethod, MethodContext, MethodResult } from "./base.js";
+import {
+  MAX_REDRAWS,
+  drawOmikuji,
+  findOmikuji,
+  offeringFor,
+  omikujiLabel,
+  type DiceEffect,
+  type DieWeights,
+  type Omikuji,
+} from "./chinchiroOmikuji.js";
 
 const BET_RE = /^チンチロ(?:リン)?[:：]\s*\$\s*(\d+)\s*$/;
 const BALANCE_RE = /^チンチロ(?:リン)?[:：]\s*軍資金\s*$/;
+const OMIKUJI_RE = /^チンチロ(?:リン)?[:：]\s*おみくじ\s*$/;
+const REDRAW_RE = /^チンチロ(?:リン)?[:：]\s*引き直し\s*$/;
 
 /** 勝負の結果を配信する胴元(通常返信の差出人)。 */
 const HOUSE_USERNAME = "地下チンチロ会場";
 const HOUSE_ICON_EMOJI = ":game_die:";
+
+/** 「今日の賽」おみくじの差出人。 */
+const SHRINE_USERNAME = "賽の神社";
+const SHRINE_ICON_EMOJI = ":shinto_shrine:";
 
 /** 軍資金が $0 になったユーザーへの救済貸付を行う団体(丁半と共通)。 */
 const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
@@ -27,12 +43,20 @@ export interface Hand {
   label: string;
 }
 
-function rollDie(): number {
-  return Math.floor(Math.random() * 6) + 1;
+/** 1〜6 を返す。weights があればその重みで偏らせる。 */
+function rollDie(weights?: DieWeights): number {
+  if (!weights) return Math.floor(Math.random() * 6) + 1;
+  const total = weights.reduce((s, w) => s + w, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < 6; i++) {
+    r -= weights[i];
+    if (r < 0) return i + 1;
+  }
+  return 6;
 }
 
-function rollThree(): number[] {
-  return [rollDie(), rollDie(), rollDie()];
+function rollThree(weights?: DieWeights): number[] {
+  return [rollDie(weights), rollDie(weights), rollDie(weights)];
 }
 
 function fmt(n: number): string {
@@ -76,9 +100,9 @@ function handRank(h: Hand): number {
   }
 }
 
-/** 勝った側の役による倍率(ピンゾロ5倍 / ゾロ目3倍 / シゴロ2倍)。 */
-function winMultiplier(h: Hand): number {
-  if (h.kind === "pinzoro") return 5;
+/** 勝った側の役による倍率(ピンゾロ5倍 / ゾロ目3倍 / シゴロ2倍)。pinzoro で ピンゾロの倍率を差し替える。 */
+function winMultiplier(h: Hand, pinzoro = 5): number {
+  if (h.kind === "pinzoro") return pinzoro;
   if (h.kind === "zorome") return 3;
   if (h.kind === "shigoro") return 2;
   return 1;
@@ -94,12 +118,12 @@ interface Turn {
   hand: Hand;
 }
 
-/** 役が出るまで最大 3 回振る(目なしのときのみ振り直し)。 */
-function playTurn(): Turn {
+/** 役が出るまで最大 maxThrows 回振る(目なしのときのみ振り直し)。 */
+function playTurn(maxThrows = MAX_THROWS, weights?: DieWeights): Turn {
   const rolls: number[][] = [];
   let hand: Hand = { kind: "menashi", value: 0, label: "目なし" };
-  for (let i = 0; i < MAX_THROWS; i++) {
-    const dice = rollThree();
+  for (let i = 0; i < maxThrows; i++) {
+    const dice = rollThree(weights);
     rolls.push(dice);
     hand = evaluateHand(dice);
     if (hand.kind !== "menashi") break;
@@ -132,10 +156,17 @@ type Settlement =
     };
 
 /** 親と子の役から勝敗と倍率を決める(子から見た結果)。 */
-function judge(dealer: Hand, player: Hand): { outcome: "win" | "lose" | "draw"; multiplier: number } {
+function judge(
+  dealer: Hand,
+  player: Hand,
+  effect: DiceEffect = {},
+): { outcome: "win" | "lose" | "draw"; multiplier: number } {
   const d = handRank(dealer);
   const p = handRank(player);
-  if (p > d) return { outcome: "win", multiplier: Math.max(winMultiplier(player), loseMultiplier(dealer)) };
+  if (p > d) {
+    const m = winMultiplier(player, effect.playerPinzoroMultiplier);
+    return { outcome: "win", multiplier: Math.max(m, loseMultiplier(dealer)) };
+  }
   if (p < d) return { outcome: "lose", multiplier: Math.max(winMultiplier(dealer), loseMultiplier(player)) };
   return { outcome: "draw", multiplier: 0 };
 }
@@ -146,7 +177,7 @@ export const chinchiroMethod: BotMethod = {
 
   match(text: string): boolean {
     const t = text.trim();
-    return BET_RE.test(t) || BALANCE_RE.test(t);
+    return BET_RE.test(t) || BALANCE_RE.test(t) || OMIKUJI_RE.test(t) || REDRAW_RE.test(t);
   },
 
   async execute(text: string, ctx: MethodContext): Promise<MethodResult | void> {
@@ -160,6 +191,11 @@ export const chinchiroMethod: BotMethod = {
       return { text: `軍資金: ${fmt(balance)}`, username: HOUSE_USERNAME, iconEmoji: HOUSE_ICON_EMOJI };
     }
 
+    if (OMIKUJI_RE.test(t) || REDRAW_RE.test(t)) {
+      if (!userId) return { text: "ユーザーを特定できませんでした。" };
+      return { ...omikujiReply(ctx, userId, REDRAW_RE.test(t)), username: SHRINE_USERNAME, iconEmoji: SHRINE_ICON_EMOJI };
+    }
+
     const m = BET_RE.exec(t);
     if (!m) return { text: "不正な入力です。" };
     if (!userId || !channelId) return { text: "ユーザーを特定できませんでした。" };
@@ -169,6 +205,8 @@ export const chinchiroMethod: BotMethod = {
 
     const balanceRepo = new UserBalanceRepository(ctx.db);
     const historyRepo = new ChinchiroHistoryRepository(ctx.db);
+    const omikuji = findOmikuji(new ChinchiroOmikujiRepository(ctx.db).get(userId, jstDate(new Date()))?.omikuji);
+    const effect: DiceEffect = omikuji?.effect ?? {};
 
     const settlement = ctx.db.transaction((): Settlement => {
       const balance = balanceRepo.get(userId);
@@ -177,7 +215,7 @@ export const chinchiroMethod: BotMethod = {
       // 親(Bot)が先に振る。
       // ピンゾロ・ゾロ目・シゴロ → 親の総取り / ヒフミ・目なし → 親の総負け。
       // 目が出た場合のみ子が振って勝負する。
-      const dealer = playTurn();
+      const dealer = playTurn(MAX_THROWS, effect.dealerWeights);
       let player: Turn | null = null;
       let result: { outcome: "win" | "lose" | "draw"; multiplier: number };
       switch (dealer.hand.kind) {
@@ -191,8 +229,8 @@ export const chinchiroMethod: BotMethod = {
           result = { outcome: "win", multiplier: loseMultiplier(dealer.hand) };
           break;
         case "me":
-          player = playTurn();
-          result = judge(dealer.hand, player.hand);
+          player = playTurn(effect.playerThrows ?? MAX_THROWS, effect.playerWeights);
+          result = judge(dealer.hand, player.hand, effect);
           break;
       }
 
@@ -216,6 +254,7 @@ export const chinchiroMethod: BotMethod = {
         outcome: result.outcome,
         delta,
         balance_after: balanceAfterBet,
+        omikuji: omikuji?.id ?? null,
       });
 
       let finalBalance = balanceAfterBet;
@@ -258,7 +297,9 @@ export const chinchiroMethod: BotMethod = {
       };
     }
 
-    const lines = [`<@${userId}> 賭け金 ${fmt(bet)}`, `親: ${formatTurn(settlement.dealer)}`];
+    const lines = [`<@${userId}> 賭け金 ${fmt(bet)}`];
+    if (omikuji) lines.push(`今日の賽: ${omikujiLabel(omikuji)}`);
+    lines.push(`親: ${formatTurn(settlement.dealer)}`);
     if (settlement.player) {
       lines.push(`子: ${formatTurn(settlement.player)}`);
     } else {
@@ -290,3 +331,79 @@ export const chinchiroMethod: BotMethod = {
     }
   },
 };
+
+function describe(o: Omikuji): string {
+  return `${omikujiLabel(o)}\n${o.description}`;
+}
+
+/** 次の引き直しの案内。引き直せないときは理由を返す。 */
+function redrawGuide(redraws: number, firstBalance: number, balance: number): string {
+  if (redraws >= MAX_REDRAWS) return "本日の引き直しは終わりです。";
+  const cost = offeringFor(redraws + 1, firstBalance, balance);
+  const left = `あと${MAX_REDRAWS - redraws}回`;
+  if (balance - cost < 1) return `引き直しの賽銭 ${fmt(cost)} を納めると軍資金が残らないので、引き直せません(${left})。`;
+  return `引き直し: 賽銭 ${fmt(cost)}(${left}) \`チンチロ：引き直し\``;
+}
+
+/**
+ * おみくじを引く / 引き直す。
+ * 引いていない日は、どちらのコマンドでも無料で 1 回目を引く。
+ * 引いた後の「おみくじ」は今日の結果の表示だけ。
+ */
+function omikujiReply(ctx: MethodContext, userId: string, redraw: boolean): MethodResult {
+  const today = jstDate(new Date());
+  const balanceRepo = new UserBalanceRepository(ctx.db);
+  const omikujiRepo = new ChinchiroOmikujiRepository(ctx.db);
+
+  return ctx.db.transaction((): MethodResult => {
+    const balance = balanceRepo.get(userId);
+    const row = omikujiRepo.get(userId, today);
+
+    if (!row) {
+      const drawn = drawOmikuji();
+      omikujiRepo.save({ user_id: userId, date: today, omikuji: drawn.id, redraws: 0, first_balance: balance, offering_total: 0 });
+      return {
+        text: [`<@${userId}> 今日の賽は…`, describe(drawn), redrawGuide(0, balance, balance)].join("\n"),
+      };
+    }
+
+    const current = findOmikuji(row.omikuji) ?? drawOmikuji();
+    if (!redraw) {
+      return {
+        text: [`<@${userId}> 今日の賽`, describe(current), redrawGuide(row.redraws, row.first_balance, balance)].join("\n"),
+      };
+    }
+
+    if (row.redraws >= MAX_REDRAWS) {
+      return { text: `<@${userId}> 本日の引き直しは終わりです。今日の賽は ${omikujiLabel(current)} のままです。` };
+    }
+    const n = row.redraws + 1;
+    const cost = offeringFor(n, row.first_balance, balance);
+    // 賽銭で $0 にはできない($0 からの貸付で無限に引き直せないようにする)。
+    if (balance - cost < 1) {
+      return {
+        text: `<@${userId}> 賽銭 ${fmt(cost)} を納めると軍資金(${fmt(balance)})が残らないので、引き直せません。`,
+      };
+    }
+
+    const after = balance - cost;
+    balanceRepo.set(userId, after);
+    const drawn = drawOmikuji();
+    omikujiRepo.save({
+      user_id: userId,
+      date: today,
+      omikuji: drawn.id,
+      redraws: n,
+      first_balance: row.first_balance,
+      offering_total: row.offering_total + cost,
+    });
+    return {
+      text: [
+        `<@${userId}> 賽銭 ${fmt(cost)} を納めました(軍資金 ${fmt(after)})`,
+        "今日の賽は…",
+        describe(drawn),
+        redrawGuide(n, row.first_balance, after),
+      ].join("\n"),
+    };
+  });
+}

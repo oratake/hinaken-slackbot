@@ -22,6 +22,13 @@
       "when": 1796900000000,
       "tag": "0002_chinchiro_history",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797100000000,
+      "tag": "0004_chinchiro_omikuji",
+      "breakpoints": true
     }
   ]
 }
