@@ -17,3 +17,4 @@ drizzle
 .pnpm-store/
 backups/
 .deployed-sha
+docs/plans/
