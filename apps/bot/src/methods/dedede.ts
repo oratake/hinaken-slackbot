@@ -20,6 +20,7 @@ const DEDEDE_NAME = "一般社団法人プププランド富くじ協会";
 export const dededeMethod: BotMethod = {
   id: "dedede",
   label: "デデデN連ガチャ",
+  usage: [{ command: "デデデ3連", description: "デデデガチャを N 回まわす" }],
   match(text: string): boolean {
     return /デデデ([1-9]|[1-9]\d+)連/i.test(text);
   },
