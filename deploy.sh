@@ -194,16 +194,18 @@ main() {
   # Acquire lock
   acquire_lock
 
-  # Validate inputs
+  # Validate SHA format
   validate_sha "$target_sha"
+
+  # Fetch latest from origin (must happen before SHA validation)
+  log "Fetching from origin..."
+  git -C "$SCRIPT_DIR" fetch origin 2>&1 | tee -a "$LOG_FILE"
+
+  # Validate SHA exists in repository (after fetch)
   validate_git_repo "$target_sha"
 
   # Send deployment start notification
   send_slack_notification ":wrench: サーバがシャットダウンします（デプロイ開始）\nTarget SHA: \`${target_sha:0:7}\`"
-
-  # Fetch latest from origin
-  log "Fetching from origin..."
-  git -C "$SCRIPT_DIR" fetch origin 2>&1 | tee -a "$LOG_FILE"
 
   # Checkout target SHA
   log "Checking out $target_sha..."
