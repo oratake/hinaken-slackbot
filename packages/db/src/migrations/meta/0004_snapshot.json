@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0003",
-  "prevId": "0002",
+  "id": "0004",
+  "prevId": "0003",
   "tables": {
     "allowed_channels": {
       "name": "allowed_channels",
@@ -217,6 +217,11 @@
           "name": "created_at",
           "type": "text",
           "notNull": true
+        },
+        "omikuji": {
+          "name": "omikuji",
+          "type": "text",
+          "notNull": false
         }
       }
     },
@@ -293,6 +298,55 @@
             "kind"
           ],
           "name": "fortune_results_user_id_date_kind_pk"
+        }
+      }
+    },
+    "chinchiro_omikuji": {
+      "name": "chinchiro_omikuji",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "text",
+          "notNull": true
+        },
+        "omikuji": {
+          "name": "omikuji",
+          "type": "text",
+          "notNull": true
+        },
+        "redraws": {
+          "name": "redraws",
+          "type": "integer",
+          "notNull": true
+        },
+        "first_balance": {
+          "name": "first_balance",
+          "type": "integer",
+          "notNull": true
+        },
+        "offering_total": {
+          "name": "offering_total",
+          "type": "integer",
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "notNull": true
+        }
+      },
+      "compositePrimaryKeys": {
+        "chinchiro_omikuji_user_id_date_pk": {
+          "columns": [
+            "user_id",
+            "date"
+          ],
+          "name": "chinchiro_omikuji_user_id_date_pk"
         }
       }
     }

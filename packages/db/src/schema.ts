@@ -56,6 +56,8 @@ export const chinchiroHistory = sqliteTable("chinchiro_history", {
   delta: integer("delta").notNull(),
   balance_after: integer("balance_after").notNull(),
   created_at: text("created_at").notNull(),
+  /** その回に効いていた「今日の賽」の id。くじを引いていない日と貸付の行は null。 */
+  omikuji: text("omikuji"),
 });
 
 /** 占いのためにユーザーが登録するプロフィール(誕生日・名前占い用の名前)。 */
@@ -91,6 +93,26 @@ export const fortuneResults = sqliteTable(
   (t) => [primaryKey({ columns: [t.user_id, t.date, t.kind] })]
 );
 
+/** チンチロの「今日の賽」おみくじ。ユーザーごとに日本時間の 1 日 1 行。 */
+export const chinchiroOmikuji = sqliteTable(
+  "chinchiro_omikuji",
+  {
+    user_id: text("user_id").notNull(),
+    /** 日本時間の日付 YYYY-MM-DD。 */
+    date: text("date").notNull(),
+    /** 今の賽の id。 */
+    omikuji: text("omikuji").notNull(),
+    /** その日に引き直した回数(最初の 1 回は含まない)。 */
+    redraws: integer("redraws").notNull(),
+    /** その日に最初にくじを引いたときの軍資金。賽銭の割合をかける元の額に使う。 */
+    first_balance: integer("first_balance").notNull(),
+    /** その日に払った賽銭の合計。 */
+    offering_total: integer("offering_total").notNull(),
+    updated_at: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.date] })],
+);
+
 export type AllowedChannelRow = typeof allowedChannels.$inferSelect;
 export type BotMethodRow = typeof botMethods.$inferSelect;
 export type AppSettingRow = typeof appSettings.$inferSelect;
@@ -100,3 +122,4 @@ export type BetHistoryRow = typeof betHistory.$inferSelect;
 export type ChinchiroHistoryRow = typeof chinchiroHistory.$inferSelect;
 export type UserProfileRow = typeof userProfiles.$inferSelect;
 export type FortuneResultRow = typeof fortuneResults.$inferSelect;
+export type ChinchiroOmikujiRow = typeof chinchiroOmikuji.$inferSelect;
