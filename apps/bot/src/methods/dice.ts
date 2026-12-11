@@ -9,6 +9,7 @@ const DICE_USERNAME = "45組";
 export const diceMethod: BotMethod = {
   id: "dice",
   label: "TRPGダイス",
+  usage: [{ command: "2D6", description: "M 面ダイスを N 個振る(NDM)" }],
   match(text: string): boolean {
     return DICE_RE.test(text.trim());
   },

@@ -49,6 +49,10 @@ type Settlement =
 export const chohanMethod: BotMethod = {
   id: "chohan",
   label: "丁半博打",
+  usage: [
+    { command: "丁半: 丁 $100", description: "丁か半に賭ける" },
+    { command: "丁半: 軍資金", description: "自分の軍資金を見る" },
+  ],
 
   match(text: string): boolean {
     const t = text.trim();

@@ -27,9 +27,19 @@ export interface MethodResult {
   iconEmoji?: string;
 }
 
+/** One line of the 「コマンド一覧」 output. */
+export interface MethodUsage {
+  /** Example of what to type in Slack (e.g. "2D6"). */
+  command: string;
+  /** Very short explanation shown next to the command. */
+  description: string;
+}
+
 export interface BotMethod {
   id: string;
   label: string;
+  /** Shown by 「コマンド一覧」. Omit to keep the method out of the list. */
+  usage?: MethodUsage[];
   match(text: string): boolean;
   execute(text: string, ctx: MethodContext): Promise<MethodResult | void>;
 }
