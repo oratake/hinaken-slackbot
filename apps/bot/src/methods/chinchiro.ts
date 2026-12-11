@@ -143,6 +143,10 @@ function judge(dealer: Hand, player: Hand): { outcome: "win" | "lose" | "draw"; 
 export const chinchiroMethod: BotMethod = {
   id: "chinchiro",
   label: "チンチロリン",
+  usage: [
+    { command: "チンチロ: $100", description: "親とチンチロリンで勝負する" },
+    { command: "チンチロ: 軍資金", description: "自分の軍資金を見る" },
+  ],
 
   match(text: string): boolean {
     const t = text.trim();
