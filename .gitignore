@@ -15,3 +15,5 @@ drizzle
 *.sqlite-wal
 *.db
 .pnpm-store/
+backups/
+.deployed-sha
