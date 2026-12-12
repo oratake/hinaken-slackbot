@@ -111,6 +111,13 @@ Cloudflare Access は不要です（既存の Access ポリシーは削除 / 無
 
 > **認証について**: 管理 UI は Slack OpenID Connect（Sign in with Slack）のみ。
 > 詳細は上の「Slack ログイン（管理 UI 認証）の設定」を参照。Cloudflare Access は不要。
+>
+> ただし、次のパスはログインなしで開けます（どれもユーザーのデータを含みません）。
+> - `/` と `/docs`: 遊び方（コマンドと賭場のルール）
+> - `/assets/*`: 画面の JS / CSS
+> - `/api/me`: 未ログインなら `{ "user": null }` を返す
+>
+> それ以外のページは Slack ログインへ 302 で転送され、`/api/*` は 401 を返します。
 
 ### 2. DB マイグレーション（初回のみ）
 
