@@ -73,7 +73,7 @@ function UserBody({ data }: { data: UserPageData }) {
         <>
           <StatsTable stats={summary.stats} />
 
-          <Section title="軍資金の推移" info="横軸は勝負の回数。貸付・返済で増減した回も含みます">
+          <Section title="軍資金の推移" note="横軸は勝負の回数。貸付・返済で増減した回も含みます">
             <div className="p-4">
               <BalanceChart points={summary.balanceHistory} initial={profile.initialBalance} />
             </div>

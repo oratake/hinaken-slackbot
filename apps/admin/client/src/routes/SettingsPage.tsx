@@ -64,7 +64,7 @@ export default function SettingsPage() {
         <div className="border-b border-border px-6 py-4">
           <WithInfo
             label="通知先チャンネル"
-            info="チャンネル作成通知・新スタンプ通知の投稿先。チャンネル ID(C... 形式)を指定してください。"
+            info="チャンネル作成通知・新スタンプ通知の投稿先"
           >
             <h2 className="font-semibold">通知先チャンネル</h2>
           </WithInfo>
@@ -152,6 +152,7 @@ function NotifyChannelForm({ current, onSave }: { current: string; onSave: (key:
     >
       <TextField
         label="チャンネル ID"
+        info="C で始まる ID(C0123456789 など)を指定してください"
         placeholder="C0123456789"
         mono
         value={value}
