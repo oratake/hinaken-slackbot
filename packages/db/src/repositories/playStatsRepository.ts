@@ -84,7 +84,7 @@ export interface PlayKpi {
   totalPlays: number;
   /** 期間内に 1 回でも勝負したユーザーの数。 */
   activeUsers: number;
-  /** 全ユーザーの軍資金の合計。 */
+  /** 全ユーザーの軍資金の合計(ブラックジャックの卓に保留中の賭け金を含む)。 */
   totalBalance: number;
   /** 軍資金の行を持つユーザーの数。 */
   totalUsers: number;
@@ -116,8 +116,12 @@ export class PlayStatsRepository {
         COALESCE(SUM(outcome = 'grant'), 0) AS grantCount
       FROM ${PLAYS} AS p
     `);
+    // 軍資金にはブラックジャックの進行中の卓に保留している賭け金も含める(長者番付と同じ)
     const balances = this.db.get<{ totalBalance: number; totalUsers: number }>(sql`
-      SELECT COALESCE(SUM(balance), 0) AS totalBalance, COUNT(*) AS totalUsers FROM user_balances
+      SELECT COALESCE(SUM(balance), 0)
+             + (SELECT COALESCE(SUM(total_bet), 0) FROM blackjack_games WHERE status = 'playing') AS totalBalance,
+             COUNT(*) AS totalUsers
+        FROM user_balances
     `);
     return { ...plays, ...balances };
   }

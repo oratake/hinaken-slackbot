@@ -37,7 +37,10 @@ export interface RankingEntry {
   user_id: string;
   name: string | null;
   avatar_url: string | null;
+  /** 手元の残高と、ブラックジャックの卓に保留中の賭け金の合計 */
   balance: number;
+  /** うち、ブラックジャックの卓に保留中の賭け金 */
+  pending: number;
 }
 
 export type GameId = "chohan" | "chinchiro" | "blackjack";
@@ -105,7 +108,10 @@ export interface UserPageData {
     avatar_url: string | null;
     rank: number | null;
     totalUsers: number;
+    /** 手元の残高と、ブラックジャックの卓に保留中の賭け金の合計 */
     balance: number;
+    /** うち、ブラックジャックの卓に保留中の賭け金 */
+    pending: number;
     /** 初めて遊ぶときの軍資金 */
     initialBalance: number;
   };

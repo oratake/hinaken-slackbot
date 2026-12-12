@@ -4,6 +4,8 @@ import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
   getDb,
+  addPendingStakes,
+  BlackjackGameRepository,
   ChannelRepository,
   DEFAULT_BALANCE,
   DebtRepository,
@@ -33,6 +35,7 @@ const settingsRepo = new SettingsRepository(db);
 const userBalanceRepo = new UserBalanceRepository(db);
 const playStatsRepo = new PlayStatsRepository(db);
 const debtRepo = new DebtRepository(db);
+const blackjackRepo = new BlackjackGameRepository(db);
 methodRepo.seed();
 
 const app = new Hono();
@@ -119,7 +122,9 @@ function userRef(profiles: Profiles, userId: string) {
 }
 
 function rankingEntries(profiles: Profiles) {
-  return userBalanceRepo.listAll().map((r, i) => ({ rank: i + 1, ...userRef(profiles, r.user_id), balance: r.balance }));
+  return userBalanceRepo
+    .listAll()
+    .map((r, i) => ({ rank: i + 1, ...userRef(profiles, r.user_id), balance: r.balance, pending: r.pending }));
 }
 
 /** 画面に出す勝負の形(ユーザー名とアイコンを足す)。 */
@@ -168,8 +173,10 @@ app.get("/api/users/:user_id", async (c) => {
   const profiles = await resolveProfiles(config.slackBotToken);
   const ranking = userBalanceRepo.listAll();
   const rankIndex = ranking.findIndex((r) => r.user_id === userId);
-  const plays = playStatsRepo.listByUser(userId);
-  const repayments = debtRepo.listByUser(userId);
+  // BJ の卓が開いていた間の残高は、保留中の賭け金の分だけ少なく記録されているので足し戻す(#22)
+  const stakeWindows = blackjackRepo.stakeWindows(userId);
+  const plays = addPendingStakes(playStatsRepo.listByUser(userId), stakeWindows, (p) => p.game === "blackjack");
+  const repayments = addPendingStakes(debtRepo.listByUser(userId), stakeWindows);
   return c.json({
     profile: {
       ...userRef(profiles, userId),
@@ -177,6 +184,7 @@ app.get("/api/users/:user_id", async (c) => {
       rank: rankIndex >= 0 ? rankIndex + 1 : null,
       totalUsers: ranking.length,
       balance: ranking[rankIndex]?.balance ?? DEFAULT_BALANCE,
+      pending: ranking[rankIndex]?.pending ?? 0,
       initialBalance: DEFAULT_BALANCE,
     },
     summary: summarizeUser(plays, repayments),

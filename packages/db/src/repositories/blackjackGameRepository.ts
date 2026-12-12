@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { DrizzleDB } from "../types.js";
 import { blackjackGames, type BlackjackGameRow } from "../schema.js";
 
@@ -34,6 +34,14 @@ export interface BlackjackSettlement {
   granted: boolean;
 }
 
+/** 卓が賭け金を保留していた期間。closed_at が null なら進行中。 */
+export interface StakeWindow {
+  opened_at: string;
+  closed_at: string | null;
+  /** 保留した賭け金の総額(ダブル・スプリットの追加分を含む、最終の値)。 */
+  stake: number;
+}
+
 export class BlackjackGameRepository {
   constructor(private db: DrizzleDB) {}
 
@@ -65,6 +73,20 @@ export class BlackjackGameRepository {
       .from(blackjackGames)
       .where(and(eq(blackjackGames.user_id, userId), eq(blackjackGames.status, "playing")))
       .get();
+  }
+
+  /** ユーザーの卓が賭け金を保留していた期間(古い順)。 */
+  stakeWindows(userId: string): StakeWindow[] {
+    return this.db
+      .select({
+        opened_at: blackjackGames.created_at,
+        closed_at: sql<string | null>`CASE WHEN ${blackjackGames.status} = 'playing' THEN NULL ELSE ${blackjackGames.updated_at} END`,
+        stake: blackjackGames.total_bet,
+      })
+      .from(blackjackGames)
+      .where(eq(blackjackGames.user_id, userId))
+      .orderBy(asc(blackjackGames.created_at))
+      .all();
   }
 
   setMessageTs(id: number, messageTs: string): void {

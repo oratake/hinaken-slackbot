@@ -3,6 +3,7 @@ import { twMerge } from "tailwind-merge";
 import { api } from "../api.js";
 import { useAsync } from "../lib/useAsync.js";
 import { formatBalance } from "../lib/format.js";
+import { PendingNote } from "../components/PendingNote.js";
 import { Avatar, EmptyState, ErrorState, PageHeader, TableSkeleton } from "../components/ui/Display.js";
 import { Cell, Column, Row, Table, TableBody, TableHeader } from "../components/ui/Table.js";
 
@@ -60,7 +61,10 @@ export default function RankingPage() {
                   </div>
                 </Cell>
                 <Cell className="font-mono text-[13px] text-fg-muted max-sm:hidden">{e.user_id}</Cell>
-                <Cell className="text-right font-semibold tabular-nums">{formatBalance(e.balance)}</Cell>
+                <Cell className="text-right font-semibold tabular-nums">
+                  {formatBalance(e.balance)}
+                  <PendingNote pending={e.pending} />
+                </Cell>
               </Row>
             )}
           </TableBody>
