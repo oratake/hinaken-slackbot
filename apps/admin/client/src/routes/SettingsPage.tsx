@@ -36,7 +36,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <>
-        <PageHeader title="設定" />
+        <PageHeader title="通知" />
         <Card className="mb-8 p-6">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="mt-4 h-9 w-full max-w-md" />
@@ -49,7 +49,7 @@ export default function SettingsPage() {
   if (error) {
     return (
       <>
-        <PageHeader title="設定" />
+        <PageHeader title="通知" />
         <ErrorState message={error.message} onRetry={reload} />
       </>
     );
@@ -57,7 +57,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="設定" />
+      <PageHeader title="通知" />
 
       <Card className="mb-10">
         <div className="border-b border-border px-6 py-4">
