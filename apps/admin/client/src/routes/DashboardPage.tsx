@@ -14,7 +14,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="ダッシュボード" description="賭場全体の遊ばれ方と、いま目立っている人" />
+      <PageHeader title="ダッシュボード" info="賭場全体の遊ばれ方と、いま目立っている人" />
       {loading ? (
         <DashboardSkeleton />
       ) : error ? (
@@ -47,7 +47,7 @@ function DashboardBody({ data }: { data: Dashboard }) {
         />
       </dl>
 
-      <Section title="日別の勝負の数" note="直近 30 日・日本時間">
+      <Section title="日別の勝負の数" info="直近 30 日・日本時間">
         <div className="p-4">
           <DailyPlaysChart data={data.daily} />
         </div>
@@ -77,7 +77,7 @@ function DashboardBody({ data }: { data: Dashboard }) {
           </ul>
         </Section>
 
-        <Section title="大勝負" note="直近 30 日で増減が大きかった勝負">
+        <Section title="大勝負" info="直近 30 日で増減が大きかった勝負">
           {data.bigGames.length === 0 ? (
             <p className="px-4 py-6 text-center text-fg-muted">この期間の勝負はありません</p>
           ) : (

@@ -73,14 +73,14 @@ function UserBody({ data }: { data: UserPageData }) {
         <>
           <StatsTable stats={summary.stats} />
 
-          <Section title="軍資金の推移" note="横軸は勝負の回数。貸付・返済で増減した回も含みます">
+          <Section title="軍資金の推移" info="横軸は勝負の回数。貸付・返済で増減した回も含みます">
             <div className="p-4">
               <BalanceChart points={summary.balanceHistory} initial={profile.initialBalance} />
             </div>
           </Section>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <Section title="勝負のクセ" note="貸付を除いた勝負から">
+            <Section title="勝負のクセ" info="貸付を除いた勝負から">
               <PlayStyleSummary style={summary.style} />
             </Section>
             <Section title="丁半の張り方">
@@ -267,7 +267,7 @@ function DebtSection({ debt, repayments }: Pick<UserPageData, "debt" | "repaymen
     { label: "残りの借金", value: debt.outstanding },
   ];
   return (
-    <Section title="帝愛ファイナンスとの取引" note="Slack で「返済: $10」のように送ると返済できます">
+    <Section title="帝愛ファイナンスとの取引" info="Slack で「返済: $10」のように送ると返済できます">
       <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
         {items.map((item) => (
           <div key={item.label} className="px-4 py-3">
