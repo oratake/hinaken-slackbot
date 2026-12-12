@@ -4,7 +4,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as schema from "./schema.js";
-import { betHistory, chinchiroHistory, userBalances } from "./schema.js";
+import { betHistory, blackjackGames, chinchiroHistory, userBalances } from "./schema.js";
 import type { DrizzleDB } from "./types.js";
 import { PlayStatsRepository } from "./repositories/playStatsRepository.js";
 import { fillDaily, jstDate, jstStartOfDay, summarizeUser } from "./stats.js";
@@ -17,6 +17,7 @@ function setupDb(): DrizzleDB {
 
 type ChohanRow = typeof betHistory.$inferInsert;
 type ChinchiroRow = typeof chinchiroHistory.$inferInsert;
+type BlackjackRow = typeof blackjackGames.$inferInsert;
 
 function chohan(over: Partial<ChohanRow>): ChohanRow {
   return {
@@ -47,6 +48,26 @@ function chinchiro(over: Partial<ChinchiroRow>): ChinchiroRow {
     delta: 10,
     balance_after: 20,
     created_at: "2026-12-01T00:00:00.000Z",
+    ...over,
+  };
+}
+
+/** 決着したブラックジャックの卓。 */
+function blackjack(over: Partial<BlackjackRow>): BlackjackRow {
+  return {
+    user_id: "U1",
+    channel_id: "C1",
+    message_ts: "1.1",
+    status: "finished",
+    shoe: "[]",
+    dealer_cards: '[{"rank":"10","suit":"S"},{"rank":"7","suit":"H"}]',
+    hands: '[{"cards":[{"rank":"10","suit":"D"},{"rank":"9","suit":"C"}],"bet":5,"doubled":false,"splitAces":false,"fromSplit":false,"status":"stood"}]',
+    total_bet: 5,
+    payout: 10,
+    delta: 5,
+    balance_after: 15,
+    created_at: "2026-12-01T00:00:00.000Z",
+    updated_at: "2026-12-01T00:05:00.000Z",
     ...over,
   };
 }
@@ -84,6 +105,37 @@ describe("PlayStatsRepository", () => {
     expect(plays.map((p) => p.game)).toEqual(["chinchiro", "chohan"]);
     expect(plays[0]).toMatchObject({ player_hand: "shigoro", pick: null });
     expect(plays[1]).toMatchObject({ pick: "cho", dealer_hand: null });
+  });
+
+  it("ブラックジャックは決着した卓だけを、決着した時刻・増減の符号で勝負に数える", () => {
+    db.insert(blackjackGames)
+      .values([
+        blackjack({ delta: 5 }),
+        blackjack({ total_bet: 4, payout: 4, delta: 0, balance_after: 15, updated_at: "2026-12-01T00:06:00.000Z" }),
+        blackjack({ status: "playing", payout: null, delta: null, balance_after: null, updated_at: "2026-12-01T00:07:00.000Z" }),
+      ])
+      .run();
+    const plays = repo.listByUser("U1");
+    expect(plays.map((p) => [p.game, p.outcome, p.bet, p.delta, p.created_at])).toEqual([
+      ["blackjack", "win", 5, 5, "2026-12-01T00:05:00.000Z"],
+      ["blackjack", "draw", 4, 0, "2026-12-01T00:06:00.000Z"],
+    ]);
+    expect(plays[0].player_cards).toContain('"rank":"9"');
+    expect(plays[0].dealer_cards).toContain('"rank":"7"');
+    expect(plays[0]).toMatchObject({ pick: null, player_hand: null });
+  });
+
+  it("ブラックジャックの貸付は勝負の後ろに $1 の貸付の行として並ぶ", () => {
+    db.insert(blackjackGames)
+      .values(blackjack({ total_bet: 10, payout: 0, delta: -10, balance_after: 0, granted: true }))
+      .run();
+    const plays = repo.listByUser("U1");
+    expect(plays.map((p) => [p.outcome, p.delta, p.balance_after])).toEqual([
+      ["lose", -10, 0],
+      ["grant", 1, 1],
+    ]);
+    expect(repo.kpi(new Date("2026-11-01T00:00:00.000Z"))).toMatchObject({ totalPlays: 1, grantCount: 1 });
+    expect(summarizeUser(plays).stats.blackjack).toMatchObject({ plays: 1, losses: 1, net: -10, grants: 1 });
   });
 
   it("KPI は貸付を勝負に数えず、アクティブ人数は期間内だけを数える", () => {
@@ -251,9 +303,9 @@ describe("fillDaily", () => {
     expect(jstDate(now)).toBe("2026-12-10");
     expect(jstStartOfDay("2026-12-10").toISOString()).toBe("2026-12-09T15:00:00.000Z");
     expect(fillDaily([{ date: "2026-12-09", game: "chinchiro", count: 4 }], 3, now)).toEqual([
-      { date: "2026-12-08", chohan: 0, chinchiro: 0 },
-      { date: "2026-12-09", chohan: 0, chinchiro: 4 },
-      { date: "2026-12-10", chohan: 0, chinchiro: 0 },
+      { date: "2026-12-08", chohan: 0, chinchiro: 0, blackjack: 0 },
+      { date: "2026-12-09", chohan: 0, chinchiro: 4, blackjack: 0 },
+      { date: "2026-12-10", chohan: 0, chinchiro: 0, blackjack: 0 },
     ]);
   });
 });

@@ -75,6 +75,7 @@ pnpm install
     "event_subscriptions": {
       "bot_events": ["message.channels", "message.groups", "channel_created", "emoji_changed"]
     },
+    "interactivity": { "is_enabled": true },
     "org_deploy_enabled": false,
     "socket_mode_enabled": true,
     "token_rotation_enabled": false
@@ -93,6 +94,9 @@ pnpm install
 | `channels:read` / `channel_created` | チャンネル作成の通知 |
 | `emoji:read` / `emoji_changed` | スタンプ追加の通知 |
 | `users:read` | 管理 UI の長者番付でユーザー名・アイコンを表示 |
+| `interactivity` | ブラックジャックの卓のボタン操作（Socket Mode なので Request URL は不要） |
+
+> 作成済みの App には **Interactivity & Shortcuts** で Interactivity を On にする（ブラックジャックのボタンが反応しない場合はここを確認）。
 
 3. **Basic Information** → **App-Level Tokens** → **Generate Token and Scopes** で
    `connections:write` を付けたトークン（`xapp-...`）を発行する

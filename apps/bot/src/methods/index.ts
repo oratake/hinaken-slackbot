@@ -1,4 +1,5 @@
 import type { BotMethod } from "./base.js";
+import { blackjackMethod } from "./blackjack/index.js";
 import { chinchiroMethod } from "./chinchiro.js";
 import { chohanMethod } from "./chohan.js";
 import { dededeMethod } from "./dedede.js";
@@ -12,6 +13,7 @@ export const methods: BotMethod[] = [
   radixMethod,
   chohanMethod,
   chinchiroMethod,
+  blackjackMethod,
   createHelpMethod(() => methods),
 ];
 

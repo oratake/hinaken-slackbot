@@ -22,7 +22,7 @@ export default function DashboardPage() {
         <EmptyState
           icon={Dices}
           title="まだ誰も遊んでいません"
-          description="Slack で丁半かチンチロが遊ばれると、ここに集計が出ます"
+          description="Slack で丁半・チンチロ・ブラックジャックが遊ばれると、ここに集計が出ます"
         />
       ) : (
         <DashboardBody data={data} />
