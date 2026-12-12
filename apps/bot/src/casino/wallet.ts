@@ -1,4 +1,4 @@
-import { DebtRepository, DEFAULT_BALANCE, UserBalanceRepository, type DrizzleDB } from "@slackbot/db";
+import { DebtRepository, UserBalanceRepository, type DrizzleDB } from "@slackbot/db";
 import type { BotMethod, MethodContext, MethodResult } from "../method.js";
 import { fmt, teiaiReply } from "./bank.js";
 
@@ -12,16 +12,12 @@ const WALLET_RE = /^(?:(?:丁半|チンチロ(?:リン)?|ブラックジャッ�
  * 軍資金と順位は管理画面の長者番付と同じく、ブラックジャックの卓に保留中の賭け金を含める(#22)。
  */
 export function formatWallet(db: DrizzleDB, userId: string): string {
-  const ranking = new UserBalanceRepository(db).listAll();
-  const index = ranking.findIndex((r) => r.user_id === userId);
-  const me = index === -1 ? undefined : ranking[index];
-
-  const balance = me ? fmt(me.balance) : fmt(DEFAULT_BALANCE);
-  const pending = me && me.pending > 0 ? `(うち BJ の卓に ${fmt(me.pending)})` : "";
+  const { rank, total, balance, pending } = new UserBalanceRepository(db).standing(userId);
+  const held = pending > 0 ? `(うち BJ の卓に ${fmt(pending)})` : "";
   const debt = new DebtRepository(db).outstanding(userId);
-  const rank = me ? `長者番付 ${index + 1}位(${ranking.length}人中)` : "長者番付 未参加";
+  const place = rank === null ? "長者番付 未参加" : `長者番付 ${rank}位(${total}人中)`;
 
-  return [`軍資金 ${balance}${pending}`, debt > 0 ? `帝愛への借金 ${fmt(debt)}` : "借金なし", rank].join(" / ");
+  return [`軍資金 ${fmt(balance)}${held}`, debt > 0 ? `帝愛への借金 ${fmt(debt)}` : "借金なし", place].join(" / ");
 }
 
 export const walletMethod: BotMethod = {

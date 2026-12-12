@@ -1,36 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { BlackjackGameRepository, DebtRepository, UserBalanceRepository, chinchiroHistory } from "@slackbot/db";
+import { BlackjackGameRepository, DebtRepository, UserBalanceRepository } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
-import type { MethodContext } from "../method.js";
 import { setupTestDb, type TestDb } from "../testing/db.js";
+import { borrow, makeMethodCtx as makeCtx } from "../testing/fixtures.js";
 import { walletMethod } from "./wallet.js";
-
-function makeCtx(db: DrizzleDB, user = "U1"): MethodContext {
-  return {
-    event: { type: "message", text: "", user, channel: "C1" },
-    client: {},
-    db,
-  } as unknown as MethodContext;
-}
-
-/** チンチロの貸付を 1 回分入れて、借金を $1 増やす。 */
-function borrow(db: DrizzleDB, userId: string) {
-  db.insert(chinchiroHistory)
-    .values({
-      user_id: userId,
-      channel_id: "C1",
-      bet: 0,
-      dealer_rolls: "[]",
-      dealer_hand: "",
-      player_rolls: "[]",
-      player_hand: "",
-      outcome: "grant",
-      delta: 1,
-      balance_after: 1,
-      created_at: "2026-12-01T00:00:00.000Z",
-    })
-    .run();
-}
 
 describe("walletMethod", () => {
   let db: DrizzleDB;

@@ -13,6 +13,18 @@ export interface RankedBalance {
   pending: number;
 }
 
+/** 長者番付での 1 人の位置。 */
+export interface Standing {
+  /** 1 始まりの順位。軍資金の行がない(まだ遊んでいない)人は null。 */
+  rank: number | null;
+  /** 番付に載っている人数。 */
+  total: number;
+  /** listAll と同じく保留中の賭け金を含む軍資金。行がなければ DEFAULT_BALANCE。 */
+  balance: number;
+  /** うち、ブラックジャックの卓に保留中の賭け金。 */
+  pending: number;
+}
+
 export class UserBalanceRepository {
   constructor(private db: DrizzleDB) {}
 
@@ -38,6 +50,19 @@ export class UserBalanceRepository {
         LEFT JOIN blackjack_games AS g ON g.user_id = b.user_id AND g.status = 'playing'
        ORDER BY balance DESC, b.user_id ASC
     `);
+  }
+
+  /** listAll の並びでの、ユーザーの順位と軍資金。bot の「軍資金」と管理画面の個人ページで同じ定義を使う。 */
+  standing(userId: string): Standing {
+    const ranking = this.listAll();
+    const index = ranking.findIndex((r) => r.user_id === userId);
+    const me = ranking[index];
+    return {
+      rank: me ? index + 1 : null,
+      total: ranking.length,
+      balance: me?.balance ?? DEFAULT_BALANCE,
+      pending: me?.pending ?? 0,
+    };
   }
 
   /** Upserts the balance for a user. */
