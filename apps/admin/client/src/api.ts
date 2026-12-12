@@ -69,7 +69,17 @@ export interface Play {
 }
 
 export interface Dashboard {
-  kpi: { totalPlays: number; activeUsers: number; totalBalance: number; totalUsers: number; grantCount: number };
+  kpi: {
+    totalPlays: number;
+    activeUsers: number;
+    totalBalance: number;
+    totalUsers: number;
+    grantCount: number;
+    /** 帝愛ファイナンスの貸付残高(全員の残りの借金の合計) */
+    outstandingDebt: number;
+    /** これまでに返済された額の合計 */
+    repaidTotal: number;
+  };
   daily: { date: string; chohan: number; chinchiro: number; blackjack: number }[];
   topRanking: RankingEntry[];
   bigGames: Play[];
@@ -114,6 +124,10 @@ export interface UserPageData {
     };
     chohanPicks: { cho: { plays: number; wins: number }; han: { plays: number; wins: number } };
   };
+  /** 帝愛ファイナンスとの取引 */
+  debt: { borrowed: number; repaid: number; outstanding: number };
+  /** 返済履歴(新しい順) */
+  repayments: { id: number; amount: number; debt_after: number; created_at: string }[];
   /** 新しい順 */
   history: Play[];
 }

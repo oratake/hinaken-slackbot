@@ -4,9 +4,10 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as schema from "./schema.js";
-import { betHistory, blackjackGames, chinchiroHistory, userBalances } from "./schema.js";
+import { betHistory, blackjackGames, chinchiroHistory, debtRepayments, userBalances } from "./schema.js";
 import type { DrizzleDB } from "./types.js";
 import { PlayStatsRepository } from "./repositories/playStatsRepository.js";
+import { DebtRepository } from "./repositories/debtRepository.js";
 import { fillDaily, jstDate, jstStartOfDay, summarizeUser } from "./stats.js";
 
 function setupDb(): DrizzleDB {
@@ -204,7 +205,107 @@ describe("PlayStatsRepository", () => {
   });
 });
 
+describe("DebtRepository", () => {
+  let db: DrizzleDB;
+  let repo: DebtRepository;
+
+  beforeEach(() => {
+    db = setupDb();
+    repo = new DebtRepository(db);
+  });
+
+  it("3 ゲームの貸付(ブラックジャックの granted を含む)を借入額に数える", () => {
+    db.insert(betHistory)
+      .values([
+        chohan({ outcome: "lose", bet: 10, balance_after: 0 }),
+        chohan({ outcome: "grant", bet: 0, balance_after: 1 }),
+      ])
+      .run();
+    db.insert(chinchiroHistory)
+      .values([
+        chinchiro({ outcome: "lose", delta: -1, balance_after: 0 }),
+        chinchiro({ outcome: "grant", delta: 1, balance_after: 1 }),
+        chinchiro({ user_id: "U2", outcome: "grant", delta: 1, balance_after: 1 }),
+      ])
+      .run();
+    db.insert(blackjackGames)
+      .values([
+        blackjack({ total_bet: 1, payout: 0, delta: -1, balance_after: 0, granted: true }),
+        // 進行中の卓は数えない
+        blackjack({ status: "playing", payout: null, delta: null, balance_after: null, granted: false }),
+      ])
+      .run();
+
+    expect(repo.summary("U1")).toEqual({ borrowed: 3, repaid: 0, outstanding: 3 });
+    expect(repo.summary("U2")).toEqual({ borrowed: 1, repaid: 0, outstanding: 1 });
+    expect(repo.summary("U3")).toEqual({ borrowed: 0, repaid: 0, outstanding: 0 });
+  });
+
+  it("返済を引いた残りの額を返し、返済履歴は古い順", () => {
+    db.insert(chinchiroHistory)
+      .values([1, 2, 3].map(() => chinchiro({ outcome: "grant", delta: 1, balance_after: 1 })))
+      .run();
+    db.insert(debtRepayments)
+      .values([
+        { user_id: "U1", channel_id: "C1", amount: 1, balance_after: 9, debt_after: 1, created_at: "2026-12-03T00:00:00.000Z" },
+        { user_id: "U1", channel_id: "C1", amount: 1, balance_after: 20, debt_after: 2, created_at: "2026-12-02T00:00:00.000Z" },
+      ])
+      .run();
+
+    expect(repo.summary("U1")).toEqual({ borrowed: 3, repaid: 2, outstanding: 1 });
+    expect(repo.outstanding("U1")).toBe(1);
+    expect(repo.listByUser("U1").map((r) => r.debt_after)).toEqual([2, 1]);
+    expect(repo.summary()).toEqual({ borrowed: 3, repaid: 2, outstanding: 1 });
+  });
+
+  it("record は時刻を付けて 1 行記録する", () => {
+    const row = repo.record({ user_id: "U1", channel_id: "C1", amount: 2, balance_after: 8, debt_after: 0 });
+    expect(row).toMatchObject({ amount: 2, balance_after: 8, debt_after: 0 });
+    expect(row.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(repo.summary("U1").repaid).toBe(2);
+  });
+});
+
 describe("summarizeUser", () => {
+  it("返済は軍資金の推移にだけ時刻順で入り、成績とクセには入らない", () => {
+    const db = setupDb();
+    db.insert(betHistory)
+      .values([
+        chohan({ outcome: "lose", bet: 10, balance_after: 0, created_at: "2026-12-01T00:00:00.000Z" }),
+        chohan({ outcome: "grant", bet: 0, balance_after: 1, created_at: "2026-12-01T00:00:00.000Z" }),
+        chohan({ outcome: "win", bet: 1, balance_after: 2, created_at: "2026-12-01T00:02:00.000Z" }),
+      ])
+      .run();
+    const plays = new PlayStatsRepository(db).listByUser("U1");
+    const repayments = [{ amount: 1, balance_after: 1, created_at: "2026-12-01T00:03:00.000Z" }];
+
+    const withRepay = summarizeUser(plays, repayments);
+    const without = summarizeUser(plays);
+
+    expect(withRepay.balanceHistory).toEqual([
+      { at: "2026-12-01T00:00:00.000Z", balance: 10 },
+      { at: "2026-12-01T00:00:00.000Z", balance: 0 },
+      { at: "2026-12-01T00:00:00.000Z", balance: 1 },
+      { at: "2026-12-01T00:02:00.000Z", balance: 2 },
+      { at: "2026-12-01T00:03:00.000Z", balance: 1 },
+    ]);
+    expect(withRepay.stats).toEqual(without.stats);
+    expect(withRepay.style).toEqual(without.style);
+  });
+
+  it("勝負の間に入った返済も時刻順に並ぶ", () => {
+    const db = setupDb();
+    db.insert(chinchiroHistory)
+      .values([
+        chinchiro({ outcome: "win", delta: 10, balance_after: 20, created_at: "2026-12-01T00:00:00.000Z" }),
+        chinchiro({ outcome: "lose", delta: -5, balance_after: 12, created_at: "2026-12-01T00:02:00.000Z" }),
+      ])
+      .run();
+    const plays = new PlayStatsRepository(db).listByUser("U1");
+    const s = summarizeUser(plays, [{ amount: 3, balance_after: 17, created_at: "2026-12-01T00:01:00.000Z" }]);
+    expect(s.balanceHistory.map((p) => p.balance)).toEqual([10, 20, 17, 12]);
+  });
+
   it("ゲーム別に勝敗と収支をまとめ、貸付は勝負に数えない", () => {
     const db = setupDb();
     db.insert(betHistory)

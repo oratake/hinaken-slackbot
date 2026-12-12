@@ -43,7 +43,7 @@ export interface Play {
  * 賭け金はダブル・スプリットの追加分を含む総額で、勝敗は全ハンドを合わせた増減の符号で決める。
  * 貸付は卓の行に granted として持つので、貸付の行を別に起こす(額は bot と同じ $1)。
  */
-const PLAYS = sql`(
+export const PLAYS = sql`(
   SELECT 'chohan' AS game, id, user_id, channel_id, bet, outcome,
          CASE outcome WHEN 'win' THEN bet WHEN 'lose' THEN -bet ELSE balance_after END AS delta,
          balance_after, created_at,

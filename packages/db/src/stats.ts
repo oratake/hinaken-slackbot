@@ -1,5 +1,13 @@
 import type { DailyPlayCount, GameId, Play } from "./repositories/playStatsRepository.js";
 
+/** 軍資金の推移に混ぜる返済(debt_repayments の行の一部)。 */
+export interface RepaymentPoint {
+  amount: number;
+  /** 返済後の軍資金。 */
+  balance_after: number;
+  created_at: string;
+}
+
 export interface GameStats {
   /** 貸付を除いた勝負の数。 */
   plays: number;
@@ -50,7 +58,7 @@ export interface PlayStyle {
 
 export interface UserSummary {
   stats: Record<GameId | "total", GameStats>;
-  /** 軍資金の推移。先頭は最初の勝負の直前の残高。 */
+  /** 軍資金の推移(貸付・返済を含む)。先頭は最初の出来事の直前の残高。 */
   balanceHistory: BalancePoint[];
   style: PlayStyle;
   chohanPicks: { cho: PickStats; han: PickStats };
@@ -78,8 +86,11 @@ function add(s: GameStats, p: Play): void {
   }
 }
 
-/** 1 ユーザーの全履歴(古い順)から成績をまとめる。 */
-export function summarizeUser(plays: readonly Play[]): UserSummary {
+/**
+ * 1 ユーザーの全履歴(古い順)から成績をまとめる。
+ * 返済(古い順)は軍資金の推移にだけ時刻順で混ぜ、成績とクセには入れない。
+ */
+export function summarizeUser(plays: readonly Play[], repayments: readonly RepaymentPoint[] = []): UserSummary {
   const stats = { chohan: emptyStats(), chinchiro: emptyStats(), blackjack: emptyStats(), total: emptyStats() };
   const style: PlayStyle = {
     avgBet: null,
@@ -97,15 +108,27 @@ export function summarizeUser(plays: readonly Play[]): UserSummary {
   let loseStreak = 0;
   const chohanPicks = { cho: { plays: 0, wins: 0 }, han: { plays: 0, wins: 0 } };
   const balanceHistory: BalancePoint[] = [];
+  const pushBalance = (at: string, before: number, after: number) => {
+    if (balanceHistory.length === 0) balanceHistory.push({ at, balance: before });
+    balanceHistory.push({ at, balance: after });
+  };
+  let r = 0;
+  /** at より前の返済を、軍資金の推移に足す */
+  const flushRepayments = (at: string | null) => {
+    for (; r < repayments.length && (at === null || repayments[r].created_at < at); r++) {
+      const rep = repayments[r];
+      pushBalance(rep.created_at, rep.balance_after + rep.amount, rep.balance_after);
+    }
+  };
 
   for (const p of plays) {
+    flushRepayments(p.created_at);
     add(stats[p.game], p);
     add(stats.total, p);
 
     /** この勝負の直前の軍資金 */
     const before = p.balance_after - p.delta;
-    if (balanceHistory.length === 0) balanceHistory.push({ at: p.created_at, balance: before });
-    balanceHistory.push({ at: p.created_at, balance: p.balance_after });
+    pushBalance(p.created_at, before, p.balance_after);
 
     if (p.outcome === "grant") continue;
 
@@ -129,6 +152,8 @@ export function summarizeUser(plays: readonly Play[]): UserSummary {
       if (p.outcome === "win") chohanPicks[p.pick].wins++;
     }
   }
+
+  flushRepayments(null);
 
   for (const s of Object.values(stats)) {
     s.winRate = s.plays > 0 ? s.wins / s.plays : null;

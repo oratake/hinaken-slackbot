@@ -6,6 +6,7 @@ import { dededeMethod } from "./dedede.js";
 import { diceMethod } from "./dice.js";
 import { createHelpMethod } from "./help.js";
 import { radixMethod } from "./radix.js";
+import { repayMethod } from "./repay.js";
 
 export const methods: BotMethod[] = [
   dededeMethod,
@@ -14,6 +15,7 @@ export const methods: BotMethod[] = [
   chohanMethod,
   chinchiroMethod,
   blackjackMethod,
+  repayMethod,
   createHelpMethod(() => methods),
 ];
 

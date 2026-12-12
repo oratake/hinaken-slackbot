@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 
 export const allowedChannels = sqliteTable("allowed_channels", {
   channel_id: text("channel_id").primaryKey(),
@@ -99,6 +99,23 @@ export const blackjackGames = sqliteTable(
   ]
 );
 
+/** 帝愛ファイナンスへの返済。1 返済 1 行。借入額は各ゲームの貸付記録から集計する。 */
+export const debtRepayments = sqliteTable(
+  "debt_repayments",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    user_id: text("user_id").notNull(),
+    channel_id: text("channel_id").notNull(),
+    amount: integer("amount").notNull(),
+    /** 返済後の軍資金。 */
+    balance_after: integer("balance_after").notNull(),
+    /** 返済後の借金額。 */
+    debt_after: integer("debt_after").notNull(),
+    created_at: text("created_at").notNull(),
+  },
+  (t) => [index("debt_repayments_user").on(t.user_id, t.created_at)]
+);
+
 export type AllowedChannelRow = typeof allowedChannels.$inferSelect;
 export type BotMethodRow = typeof botMethods.$inferSelect;
 export type AppSettingRow = typeof appSettings.$inferSelect;
@@ -107,3 +124,4 @@ export type UserBalanceRow = typeof userBalances.$inferSelect;
 export type BetHistoryRow = typeof betHistory.$inferSelect;
 export type ChinchiroHistoryRow = typeof chinchiroHistory.$inferSelect;
 export type BlackjackGameRow = typeof blackjackGames.$inferSelect;
+export type DebtRepaymentRow = typeof debtRepayments.$inferSelect;
