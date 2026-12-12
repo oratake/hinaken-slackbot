@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Dialog as RACDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "./Button.js";
-import { InfoTip } from "./InfoTip.js";
+import { WithInfo } from "./InfoTip.js";
 
 interface DialogProps {
   title: string;
@@ -32,12 +32,11 @@ export function Dialog({ title, description, info, children, isOpen, onOpenChang
         <RACDialog role={role} className="p-6 outline-none">
           {({ close }) => (
             <>
-              <div className="flex items-center gap-1.5">
+              <WithInfo label={title} info={info}>
                 <Heading slot="title" className="text-base font-semibold text-fg">
                   {title}
                 </Heading>
-                {info && <InfoTip label={title}>{info}</InfoTip>}
-              </div>
+              </WithInfo>
               {description && <p className="mt-1 text-fg-muted">{description}</p>}
               <div className="mt-5">{typeof children === "function" ? children(close) : children}</div>
             </>

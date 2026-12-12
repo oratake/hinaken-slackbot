@@ -8,7 +8,7 @@ import {
   type TextFieldProps as RACTextFieldProps,
 } from "react-aria-components";
 import { twMerge } from "tailwind-merge";
-import { InfoTip } from "./InfoTip.js";
+import { WithInfo } from "./InfoTip.js";
 
 const inputStyles =
   "h-9 w-full rounded-control border border-border bg-surface px-3 text-fg outline-none transition-colors placeholder:text-fg-muted/70 data-[focused]:border-accent data-[focused]:ring-2 data-[focused]:ring-accent/20 data-[invalid]:border-danger max-md:h-11";
@@ -31,10 +31,9 @@ export function TextField({ label, info, placeholder, mono, className, ...props 
       {...props}
       className={composeRenderProps(className, (cn) => twMerge("flex flex-col gap-1.5", cn))}
     >
-      <div className="flex items-center gap-1">
+      <WithInfo label={label} info={info}>
         <Label className="text-[13px] font-medium text-fg">{label}</Label>
-        {info && <InfoTip label={label}>{info}</InfoTip>}
-      </div>
+      </WithInfo>
       <Input placeholder={placeholder} className={twMerge(inputStyles, mono && "font-mono")} />
       {info && (
         <Text slot="description" className="sr-only">

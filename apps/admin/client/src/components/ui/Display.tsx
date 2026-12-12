@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { Button } from "./Button.js";
-import { InfoTip } from "./InfoTip.js";
+import { WithInfo } from "./InfoTip.js";
 
 /** ページ上部のタイトル・主操作。info はタイトル横の ⓘ から読む説明 */
 export function PageHeader({
@@ -16,10 +16,9 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-1.5">
+      <WithInfo label={title} info={info}>
         <h1 className="text-xl font-semibold tracking-tight text-fg">{title}</h1>
-        {info && <InfoTip label={title}>{info}</InfoTip>}
-      </div>
+      </WithInfo>
       {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
     </div>
   );
@@ -54,10 +53,9 @@ export function Section({
     <Card className={className}>
       <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
+          <WithInfo label={title} info={info}>
             <h2 className="font-medium">{title}</h2>
-            {info && <InfoTip label={title}>{info}</InfoTip>}
-          </div>
+          </WithInfo>
           {note && <p className="text-xs text-fg-muted">{note}</p>}
         </div>
         {action}

@@ -17,7 +17,7 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
         aria-label={name}
         className={twMerge(
           focusRing,
-          "inline-flex size-5 shrink-0 cursor-default items-center justify-center rounded-full text-fg-muted transition-colors data-[hovered]:text-fg data-[pressed]:text-fg",
+          "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg-muted transition-colors data-[hovered]:text-fg data-[pressed]:text-fg",
         )}
       >
         <Info aria-hidden className="size-4" />
@@ -32,5 +32,15 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
         </Dialog>
       </Popover>
     </DialogTrigger>
+  );
+}
+
+/** 見出し(children)の横に、info があれば ⓘ を並べる。label は ⓘ のボタン名に使う */
+export function WithInfo({ label, info, children }: { label: string; info?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      {children}
+      {info ? <InfoTip label={label}>{info}</InfoTip> : null}
+    </div>
   );
 }

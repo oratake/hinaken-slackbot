@@ -80,7 +80,7 @@ function UserBody({ data }: { data: UserPageData }) {
           </Section>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <Section title="勝負のクセ" info="貸付を除いた勝負から">
+            <Section title="勝負のクセ" note="貸付を除いた勝負から">
               <PlayStyleSummary style={summary.style} />
             </Section>
             <Section title="丁半の張り方">

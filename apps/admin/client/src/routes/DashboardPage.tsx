@@ -47,7 +47,7 @@ function DashboardBody({ data }: { data: Dashboard }) {
         />
       </dl>
 
-      <Section title="日別の勝負の数" info="直近 30 日・日本時間">
+      <Section title="日別の勝負の数" note="直近 30 日・日本時間">
         <div className="p-4">
           <DailyPlaysChart data={data.daily} />
         </div>
