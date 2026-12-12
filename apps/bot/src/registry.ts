@@ -16,5 +16,5 @@ export const methods: BotMethod[] = [
   chinchiroMethod,
   blackjackMethod,
   repayMethod,
-  createHelpMethod(() => methods),
+  createHelpMethod(),
 ];

@@ -35,9 +35,6 @@ function toRadix(value: number, target: string): string {
 
 export const radixMethod: BotMethod = {
   id: "radix",
-  category: "tool",
-  label: "進数変換",
-  usage: [{ command: "10 to HEX", description: "進数変換(HEX / DEC / BIN、入力は 0x・0b も可)" }],
   match(text: string): boolean {
     return RADIX_RE.test(text.trim());
   },

@@ -1,3 +1,4 @@
+import type { MethodId } from "@slackbot/shared";
 import type { WebClient } from "@slack/web-api";
 import type { DrizzleDB } from "@slackbot/db";
 
@@ -27,23 +28,11 @@ export interface MethodResult {
   iconEmoji?: string;
 }
 
-/** One line of the 「コマンド一覧」 output. */
-export interface MethodUsage {
-  /** Example of what to type in Slack (e.g. "2D6"). */
-  command: string;
-  /** Very short explanation shown next to the command. */
-  description: string;
-}
-
-/** 賭場(軍資金を使うもの)か、それ以外の道具か。コマンド一覧や管理画面での分類に使う。 */
-export type MethodCategory = "casino" | "tool";
-
+/**
+ * ボットの機能 1 つ。名前・カテゴリ・使い方は `@slackbot/shared` の `COMMAND_CATALOG` に、同じ `id` で定義する。
+ */
 export interface BotMethod {
-  id: string;
-  category: MethodCategory;
-  label: string;
-  /** Shown by 「コマンド一覧」. Omit to keep the method out of the list. */
-  usage?: MethodUsage[];
+  id: MethodId;
   match(text: string): boolean;
   execute(text: string, ctx: MethodContext): Promise<MethodResult | void>;
 }
