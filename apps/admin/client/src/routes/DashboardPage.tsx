@@ -4,6 +4,7 @@ import { api, type Dashboard } from "../api.js";
 import { useAsync } from "../lib/useAsync.js";
 import { formatBalance } from "../lib/format.js";
 import { DailyPlaysChart } from "../components/charts.js";
+import { PendingNote } from "../components/PendingNote.js";
 import { PlayList, UserChip } from "../components/PlayParts.js";
 import { Card, EmptyState, ErrorState, PageHeader, Section, Skeleton } from "../components/ui/Display.js";
 import { focusRing } from "../components/ui/styles.js";
@@ -67,7 +68,10 @@ function DashboardBody({ data }: { data: Dashboard }) {
               <li key={e.user_id} className="flex items-center gap-3 px-4 py-2.5">
                 <span className="w-6 text-right text-[13px] tabular-nums text-fg-muted">{e.rank}</span>
                 <UserChip userId={e.user_id} name={e.name} avatarUrl={e.avatar_url} className="flex-1" />
-                <span className="font-semibold tabular-nums">{formatBalance(e.balance)}</span>
+                <div className="text-right font-semibold tabular-nums">
+                  {formatBalance(e.balance)}
+                  <PendingNote pending={e.pending} />
+                </div>
               </li>
             ))}
           </ul>
