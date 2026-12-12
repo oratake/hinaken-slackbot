@@ -56,7 +56,7 @@ export default function ChannelsPage() {
     <>
       <PageHeader
         title="チャンネル"
-        description="ボットが監視するチャンネルを管理します"
+        info="ボットが監視するチャンネルを管理します"
         actions={channels && channels.length > 0 ? addButton : undefined}
       />
 
@@ -141,7 +141,7 @@ function AddChannelDialog({ onAdded }: { onAdded: () => Promise<void> }) {
   const [pending, setPending] = useState(false);
 
   return (
-    <Dialog title="チャンネルを追加" description="追加したチャンネルは監視 ON の状態で登録されます">
+    <Dialog title="チャンネルを追加" info="追加したチャンネルは監視 ON の状態で登録されます">
       {(close) => (
         <Form
           className="flex flex-col gap-4"
@@ -168,7 +168,7 @@ function AddChannelDialog({ onAdded }: { onAdded: () => Promise<void> }) {
             name="channel_id"
             label="チャンネル ID"
             placeholder="C123456789"
-            description="Slack のチャンネル詳細の一番下に表示される ID"
+            info="Slack のチャンネル詳細の一番下に表示される ID"
             mono
             isRequired
             autoFocus

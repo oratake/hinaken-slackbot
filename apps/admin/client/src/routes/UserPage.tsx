@@ -4,8 +4,9 @@ import { Dices } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { api, type GameId, type GameStats, type UserPageData } from "../api.js";
 import { useAsync } from "../lib/useAsync.js";
-import { GAME_LABELS, formatBalance, formatDate, formatPercent } from "../lib/format.js";
+import { GAME_LABELS, formatBalance, formatDate, formatDateTime, formatPercent } from "../lib/format.js";
 import { BalanceChart } from "../components/charts.js";
+import { PendingNote } from "../components/PendingNote.js";
 import { Delta, PlayList } from "../components/PlayParts.js";
 import { Avatar, Card, EmptyState, ErrorState, PageHeader, Section, Skeleton } from "../components/ui/Display.js";
 import { focusRing } from "../components/ui/styles.js";
@@ -27,7 +28,7 @@ export default function UserPage({ userId }: { userId: string }) {
 }
 
 function UserBody({ data }: { data: UserPageData }) {
-  const { profile, summary, history } = data;
+  const { profile, summary, history, debt, repayments } = data;
   const played = summary.stats.total.plays + summary.stats.total.grants > 0;
 
   return (
@@ -41,7 +42,14 @@ function UserBody({ data }: { data: UserPageData }) {
         <dl className="flex gap-6 text-right">
           <div>
             <dt className="text-[13px] text-fg-muted">軍資金</dt>
-            <dd className="text-2xl font-semibold tabular-nums tracking-tight">{formatBalance(profile.balance)}</dd>
+            <dd className="text-2xl font-semibold tabular-nums tracking-tight">
+              {formatBalance(profile.balance)}
+              <PendingNote pending={profile.pending} />
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[13px] text-fg-muted">借金</dt>
+            <dd className="text-2xl font-semibold tabular-nums tracking-tight">{formatBalance(debt.outstanding)}</dd>
           </div>
           <div>
             <dt className="text-[13px] text-fg-muted">長者番付</dt>
@@ -60,12 +68,12 @@ function UserBody({ data }: { data: UserPageData }) {
       </header>
 
       {!played ? (
-        <EmptyState icon={Dices} title="まだ遊んでいません" description="丁半かチンチロで遊ぶと、ここに成績が出ます" />
+        <EmptyState icon={Dices} title="まだ遊んでいません" description="丁半・チンチロ・ブラックジャックで遊ぶと、ここに成績が出ます" />
       ) : (
         <>
           <StatsTable stats={summary.stats} />
 
-          <Section title="軍資金の推移" note="横軸は勝負の回数。貸付で増えた回も含みます">
+          <Section title="軍資金の推移" note="横軸は勝負の回数。貸付・返済で増減した回も含みます">
             <div className="p-4">
               <BalanceChart points={summary.balanceHistory} initial={profile.initialBalance} />
             </div>
@@ -80,6 +88,8 @@ function UserBody({ data }: { data: UserPageData }) {
             </Section>
           </div>
 
+          <DebtSection debt={debt} repayments={repayments} />
+
           <HistorySection history={history} />
         </>
       )}
@@ -91,6 +101,7 @@ const STAT_COLUMNS: { key: GameId | "total"; label: string }[] = [
   { key: "total", label: "合計" },
   { key: "chohan", label: GAME_LABELS.chohan },
   { key: "chinchiro", label: GAME_LABELS.chinchiro },
+  { key: "blackjack", label: GAME_LABELS.blackjack },
 ];
 
 const STAT_ROWS: { label: string; render: (s: GameStats) => ReactNode }[] = [
@@ -248,11 +259,50 @@ function PickSplit({ picks }: { picks: UserPageData["summary"]["chohanPicks"] })
   );
 }
 
+/** 帝愛ファイナンスとの取引。借りた額・返した額・残りの借金と、返済履歴 */
+function DebtSection({ debt, repayments }: Pick<UserPageData, "debt" | "repayments">) {
+  const items = [
+    { label: "これまでに借りた額", value: debt.borrowed },
+    { label: "これまでに返した額", value: debt.repaid },
+    { label: "残りの借金", value: debt.outstanding },
+  ];
+  return (
+    <Section title="帝愛ファイナンスとの取引" info="Slack で「返済: $10」のように送ると返済できます">
+      <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
+        {items.map((item) => (
+          <div key={item.label} className="px-4 py-3">
+            <dt className="text-[13px] text-fg-muted">{item.label}</dt>
+            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{formatBalance(item.value)}</dd>
+          </div>
+        ))}
+      </dl>
+      {repayments.length === 0 ? (
+        <p className="px-4 py-6 text-center text-fg-muted">まだ返済していません</p>
+      ) : (
+        <ul className="divide-y divide-border" aria-label="返済履歴(新しい順)">
+          {repayments.map((r) => (
+            <li key={r.id} className="flex items-center gap-3 px-4 py-2.5">
+              <span className="flex-1">
+                返済 <span className="font-medium tabular-nums">{formatBalance(r.amount)}</span>
+              </span>
+              <div className="shrink-0 text-right">
+                <div className="tabular-nums">{r.debt_after === 0 ? "完済" : `残り ${formatBalance(r.debt_after)}`}</div>
+                <div className="text-xs tabular-nums text-fg-muted">{formatDateTime(r.created_at)}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 type HistoryFilter = "all" | GameId;
 const FILTERS: { id: HistoryFilter; label: string }[] = [
   { id: "all", label: "すべて" },
   { id: "chohan", label: GAME_LABELS.chohan },
   { id: "chinchiro", label: GAME_LABELS.chinchiro },
+  { id: "blackjack", label: GAME_LABELS.blackjack },
 ];
 
 function HistorySection({ history }: { history: UserPageData["history"] }) {
@@ -271,7 +321,8 @@ function HistorySection({ history }: { history: UserPageData["history"] }) {
           selectedKeys={[filter]}
           onSelectionChange={(keys) => {
             const [next] = keys;
-            if (next === "all" || next === "chohan" || next === "chinchiro") setFilter(next);
+            const found = FILTERS.find((f) => f.id === next);
+            if (found) setFilter(found.id);
           }}
           className="flex gap-0.5 rounded-control bg-surface-muted p-0.5"
         >

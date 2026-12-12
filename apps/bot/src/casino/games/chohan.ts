@@ -1,0 +1,142 @@
+import { UserBalanceRepository, BetHistoryRepository } from "@slackbot/db";
+import { GRANT_AMOUNT } from "@slackbot/shared";
+import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
+import { fmt, needsGrant, pendingStake, postGrant } from "../bank.js";
+
+const BET_RE = /^丁半[:：]\s*(半|丁)\s*\$\s*(\d+)\s*$/;
+
+/** 丁半競技結果を配信する団体(通常返信の差出人)。 */
+const FED_USERNAME = "公益財団法人 丁半競技連盟";
+const FED_ICON_EMOJI = ":atarime:";
+
+function rollDie(): number {
+  return Math.floor(Math.random() * 6) + 1;
+}
+
+function dieEmoji(n: number): string {
+  return `:dice-${n}:`;
+}
+
+/** 合計値から丁半の判別文言を返す(偶数=丁 / 奇数=半)。 */
+function parityLabel(sum: number): string {
+  return sum % 2 === 0 ? "偶数のため 丁" : "奇数のため 半";
+}
+
+type Settlement =
+  | { insufficient: true; balance: number }
+  | {
+      insufficient: false;
+      won: boolean;
+      die1: number;
+      die2: number;
+      sum: number;
+      /** 賭け金の精算後(貸付前)の残高。 */
+      balanceAfterBet: number;
+      /** $0 到達時の救済貸付が発生したか。 */
+      granted: boolean;
+    };
+
+export const chohanMethod: BotMethod = {
+  id: "chohan",
+  match(text: string): boolean {
+    const t = text.trim();
+    return BET_RE.test(t);
+  },
+
+  async execute(text: string, ctx: MethodContext): Promise<MethodResult | void> {
+    const t = text.trim();
+    const userId = ctx.event.user;
+    const channelId = ctx.event.channel;
+
+    const m = BET_RE.exec(t);
+    if (!m) return { text: "不正な入力です。" };
+    if (!userId || !channelId) return { text: "ユーザーを特定できませんでした。" };
+
+    const pick = m[1] === "丁" ? "cho" : "han";
+    const bet = parseInt(m[2], 10);
+    if (bet < 1) return { text: "賭け金は$1以上で入力してください。" };
+
+    const balanceRepo = new UserBalanceRepository(ctx.db);
+    const historyRepo = new BetHistoryRepository(ctx.db);
+
+    // 精算はトランザクション内でアトミックに完結させる
+    // (残高参照 → 勝敗判定 → 加減算 → $0 検知時の救済貸付 → 履歴記録)。
+    const settlement = ctx.db.transaction((): Settlement => {
+      const balance = balanceRepo.get(userId);
+      if (bet > balance) return { insufficient: true, balance };
+
+      const die1 = rollDie();
+      const die2 = rollDie();
+      const sum = die1 + die2;
+      const won = pick === "cho" ? sum % 2 === 0 : sum % 2 === 1;
+      const balanceAfterBet = won ? balance + bet : balance - bet;
+
+      historyRepo.record({
+        user_id: userId,
+        channel_id: channelId,
+        bet,
+        pick,
+        die1,
+        die2,
+        sum,
+        outcome: won ? "win" : "lose",
+        balance_after: balanceAfterBet,
+      });
+
+      let finalBalance = balanceAfterBet;
+      let granted = false;
+      if (needsGrant(balanceAfterBet, () => pendingStake(ctx.db, userId))) {
+        // 救済措置: 帝愛ファイナンス株式会社から $1 の貸付。
+        finalBalance = balanceAfterBet + GRANT_AMOUNT;
+        granted = true;
+        historyRepo.record({
+          user_id: userId,
+          channel_id: channelId,
+          bet: 0,
+          pick,
+          die1: 0,
+          die2: 0,
+          sum: 0,
+          outcome: "grant",
+          balance_after: finalBalance,
+        });
+      }
+
+      balanceRepo.set(userId, finalBalance);
+      return { insufficient: false, won, die1, die2, sum, balanceAfterBet, granted };
+    });
+
+    if (settlement.insufficient) {
+      return {
+        text: `軍資金が不足しています(現在 ${fmt(settlement.balance)})。`,
+        username: FED_USERNAME,
+        iconEmoji: FED_ICON_EMOJI,
+      };
+    }
+
+    // 試合結果を丁半競技連盟名義で配信する。
+    // 貸付メッセージは結果の後に別の差出人で送るため、
+    // ディスパッチャーの返却ではなく直接 postMessage する。
+    const lines = [
+      `出目: ${dieEmoji(settlement.die1)} ${dieEmoji(settlement.die2)}`,
+      `合計: ${settlement.sum} [${parityLabel(settlement.sum)}]`,
+    ];
+    if (settlement.won) {
+      lines.push(
+        `的中 :tada: ${fmt(bet)} -> 払戻 ${fmt(bet * 2)} / 軍資金 ${fmt(settlement.balanceAfterBet)}`
+      );
+    } else {
+      lines.push(`失中 / 軍資金 ${fmt(settlement.balanceAfterBet)}`);
+    }
+    lines.push("[確定] 丁半投票券は捨てずにお持ちください。");
+
+    await ctx.client.chat.postMessage({
+      channel: channelId,
+      text: lines.join("\n"),
+      username: FED_USERNAME,
+      icon_emoji: FED_ICON_EMOJI,
+    } as never);
+
+    if (settlement.granted) await postGrant(ctx.client, channelId);
+  },
+};

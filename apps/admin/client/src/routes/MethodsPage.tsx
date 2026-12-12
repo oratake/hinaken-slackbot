@@ -1,4 +1,5 @@
-import { Sparkles } from "lucide-react";
+import { ToggleRight } from "lucide-react";
+import { CATEGORY_LABELS, CATEGORY_ORDER } from "@slackbot/shared";
 import { api, type Method } from "../api.js";
 import { useAsync } from "../lib/useAsync.js";
 import { EmptyState, ErrorState, PageHeader, TableSkeleton } from "../components/ui/Display.js";
@@ -25,37 +26,50 @@ export default function MethodsPage() {
 
   return (
     <>
-      <PageHeader title="メソッド" description="ボットが使うメソッドの ON / OFF を切り替えます" />
+      <PageHeader title="機能" info="ボットが応答する機能の ON / OFF を切り替えます" />
 
       {loading ? (
         <TableSkeleton />
       ) : error ? (
         <ErrorState message={error.message} onRetry={reload} />
       ) : !methods || methods.length === 0 ? (
-        <EmptyState icon={Sparkles} title="メソッドがありません" />
+        <EmptyState icon={ToggleRight} title="機能がありません" />
       ) : (
-        <Table aria-label="メソッド一覧">
-          <TableHeader>
-            <Column isRowHeader>メソッド</Column>
-            <Column className="w-px">状態</Column>
-          </TableHeader>
-          <TableBody items={methods}>
-            {(m) => (
-              <Row id={m.method_id}>
-                <Cell className="font-medium">{m.label}</Cell>
-                <Cell>
-                  <Switch
-                    isSelected={m.enabled}
-                    onChange={(enabled) => void toggle(m, enabled)}
-                    aria-label={`${m.label} を有効にする`}
-                  >
-                    <span className="w-7 text-[13px] text-fg-muted">{m.enabled ? "ON" : "OFF"}</span>
-                  </Switch>
-                </Cell>
-              </Row>
-            )}
-          </TableBody>
-        </Table>
+        // カタログの区分(賭場・ツール・ヘルプ)ごとに表を分ける
+        <div className="flex flex-col gap-8">
+          {CATEGORY_ORDER.map((category) => {
+            const items = methods.filter((m) => m.category === category);
+            if (items.length === 0) return null;
+            const label = CATEGORY_LABELS[category];
+            return (
+              <section key={category}>
+                <h2 className="mb-3 font-semibold">{label}</h2>
+                <Table aria-label={`${label}の機能`}>
+                  <TableHeader>
+                    <Column isRowHeader>機能</Column>
+                    <Column className="w-px">状態</Column>
+                  </TableHeader>
+                  <TableBody items={items}>
+                    {(m) => (
+                      <Row id={m.method_id}>
+                        <Cell className="font-medium">{m.label}</Cell>
+                        <Cell>
+                          <Switch
+                            isSelected={m.enabled}
+                            onChange={(enabled) => void toggle(m, enabled)}
+                            aria-label={`${m.label} を有効にする`}
+                          >
+                            <span className="w-7 text-[13px] text-fg-muted">{m.enabled ? "ON" : "OFF"}</span>
+                          </Switch>
+                        </Cell>
+                      </Row>
+                    )}
+                  </TableBody>
+                </Table>
+              </section>
+            );
+          })}
+        </div>
       )}
     </>
   );

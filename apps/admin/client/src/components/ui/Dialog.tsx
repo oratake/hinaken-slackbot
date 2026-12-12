@@ -1,10 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Dialog as RACDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Button } from "./Button.js";
+import { WithInfo } from "./InfoTip.js";
 
 interface DialogProps {
   title: string;
+  /** 見出しの下に常に出す文(取り消せない操作の説明など、隠してはいけないもの) */
   description?: ReactNode;
+  /** 見出し横の ⓘ から読む補足 */
+  info?: ReactNode;
   /** 関数で渡すと、ダイアログを閉じる close() を受け取れる */
   children: ReactNode | ((close: () => void) => ReactNode);
   isOpen?: boolean;
@@ -16,7 +20,7 @@ interface DialogProps {
  * モーダルダイアログ。DialogTrigger の中に置くか、isOpen / onOpenChange で開閉を制御する。
  * alertdialog は背景クリックで閉じない(誤操作で確認を飛ばさないため)。
  */
-export function Dialog({ title, description, children, isOpen, onOpenChange, role = "dialog" }: DialogProps) {
+export function Dialog({ title, description, info, children, isOpen, onOpenChange, role = "dialog" }: DialogProps) {
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -28,9 +32,11 @@ export function Dialog({ title, description, children, isOpen, onOpenChange, rol
         <RACDialog role={role} className="p-6 outline-none">
           {({ close }) => (
             <>
-              <Heading slot="title" className="text-base font-semibold text-fg">
-                {title}
-              </Heading>
+              <WithInfo label={title} info={info}>
+                <Heading slot="title" className="text-base font-semibold text-fg">
+                  {title}
+                </Heading>
+              </WithInfo>
               {description && <p className="mt-1 text-fg-muted">{description}</p>}
               <div className="mt-5">{typeof children === "function" ? children(close) : children}</div>
             </>

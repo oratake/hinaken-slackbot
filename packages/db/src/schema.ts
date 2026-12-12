@@ -1,4 +1,5 @@
-import { sqliteTable, text, integer, primaryKey } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, text, integer, primaryKey, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 
 export const allowedChannels = sqliteTable("allowed_channels", {
   channel_id: text("channel_id").primaryKey(),
@@ -134,6 +135,63 @@ export const chinchiroJackpot = sqliteTable("chinchiro_jackpot", {
   updated_at: text("updated_at").notNull(),
 });
 
+export const blackjackGames = sqliteTable(
+  "blackjack_games",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    user_id: text("user_id").notNull(),
+    channel_id: text("channel_id").notNull(),
+    /** 卓メッセージの ts。投稿前は空文字。 */
+    message_ts: text("message_ts").notNull().default(""),
+    /** "playing" / "finished"。 */
+    status: text("status").notNull(),
+    /** 残りの山札。JSON 配列 (例: [{"rank":"A","suit":"S"}])。決着時に空配列にする。 */
+    shoe: text("shoe").notNull(),
+    /** ディーラーの手札。JSON 配列。[0] が表向き。 */
+    dealer_cards: text("dealer_cards").notNull(),
+    /** プレイヤーの各ハンド。JSON 配列 ({cards, bet, doubled, splitAces, fromSplit, status})。 */
+    hands: text("hands").notNull(),
+    active_hand: integer("active_hand").notNull().default(0),
+    /** 操作番号。ボタンに埋め込み、古いボタンや二重押しを弾く。 */
+    seq: integer("seq").notNull().default(0),
+    /** 残高から差し引いて保留している賭け金の合計(ダブル・スプリットの追加分を含む)。 */
+    total_bet: integer("total_bet").notNull(),
+    /** 決着時の払戻額(賭け金込み)。進行中は null。 */
+    payout: integer("payout"),
+    /** 決着時の収支(payout - total_bet)。進行中は null。 */
+    delta: integer("delta"),
+    /** 決着時の残高(貸付前)。進行中は null。 */
+    balance_after: integer("balance_after"),
+    /** 決着後に $0 となり帝愛ファイナンスの貸付が発生したか。 */
+    granted: integer("granted", { mode: "boolean" }).notNull().default(false),
+    created_at: text("created_at").notNull(),
+    updated_at: text("updated_at").notNull(),
+  },
+  (t) => [
+    // 1 人 1 卓: 進行中の卓はユーザーごとに 1 つまで。
+    uniqueIndex("blackjack_games_one_playing_per_user")
+      .on(t.user_id)
+      .where(sql`${t.status} = 'playing'`),
+  ]
+);
+
+/** 帝愛ファイナンスへの返済。1 返済 1 行。借入額は各ゲームの貸付記録から集計する。 */
+export const debtRepayments = sqliteTable(
+  "debt_repayments",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    user_id: text("user_id").notNull(),
+    channel_id: text("channel_id").notNull(),
+    amount: integer("amount").notNull(),
+    /** 返済後の軍資金。 */
+    balance_after: integer("balance_after").notNull(),
+    /** 返済後の借金額。 */
+    debt_after: integer("debt_after").notNull(),
+    created_at: text("created_at").notNull(),
+  },
+  (t) => [index("debt_repayments_user").on(t.user_id, t.created_at)]
+);
+
 export type AllowedChannelRow = typeof allowedChannels.$inferSelect;
 export type BotMethodRow = typeof botMethods.$inferSelect;
 export type AppSettingRow = typeof appSettings.$inferSelect;
@@ -145,3 +203,5 @@ export type UserProfileRow = typeof userProfiles.$inferSelect;
 export type FortuneResultRow = typeof fortuneResults.$inferSelect;
 export type ChinchiroOmikujiRow = typeof chinchiroOmikuji.$inferSelect;
 export type ChinchiroJackpotRow = typeof chinchiroJackpot.$inferSelect;
+export type BlackjackGameRow = typeof blackjackGames.$inferSelect;
+export type DebtRepaymentRow = typeof debtRepayments.$inferSelect;

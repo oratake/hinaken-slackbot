@@ -217,76 +217,148 @@
           "name": "created_at",
           "type": "text",
           "notNull": true
-        },
-        "omikuji": {
-          "name": "omikuji",
-          "type": "text",
-          "notNull": false
-        },
-        "jackpot": {
-          "name": "jackpot",
-          "type": "integer",
-          "notNull": false
         }
       }
     },
-    "user_profiles": {
-      "name": "user_profiles",
+    "blackjack_games": {
+      "name": "blackjack_games",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
         "user_id": {
           "name": "user_id",
           "type": "text",
-          "primaryKey": true,
           "notNull": true
         },
-        "birthday": {
-          "name": "birthday",
+        "channel_id": {
+          "name": "channel_id",
           "type": "text",
+          "notNull": true
+        },
+        "message_ts": {
+          "name": "message_ts",
+          "type": "text",
+          "notNull": true,
+          "default": "''"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "notNull": true
+        },
+        "shoe": {
+          "name": "shoe",
+          "type": "text",
+          "notNull": true
+        },
+        "dealer_cards": {
+          "name": "dealer_cards",
+          "type": "text",
+          "notNull": true
+        },
+        "hands": {
+          "name": "hands",
+          "type": "text",
+          "notNull": true
+        },
+        "active_hand": {
+          "name": "active_hand",
+          "type": "integer",
+          "notNull": true,
+          "default": 0
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "notNull": true,
+          "default": 0
+        },
+        "total_bet": {
+          "name": "total_bet",
+          "type": "integer",
+          "notNull": true
+        },
+        "payout": {
+          "name": "payout",
+          "type": "integer",
           "notNull": false
         },
-        "fortune_name": {
-          "name": "fortune_name",
-          "type": "text",
+        "delta": {
+          "name": "delta",
+          "type": "integer",
           "notNull": false
+        },
+        "balance_after": {
+          "name": "balance_after",
+          "type": "integer",
+          "notNull": false
+        },
+        "granted": {
+          "name": "granted",
+          "type": "integer",
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "notNull": true
         },
         "updated_at": {
           "name": "updated_at",
           "type": "text",
           "notNull": true
         }
+      },
+      "indexes": {
+        "blackjack_games_one_playing_per_user": {
+          "name": "blackjack_games_one_playing_per_user",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": true,
+          "where": "\"blackjack_games\".\"status\" = 'playing'"
+        }
       }
     },
-    "fortune_results": {
-      "name": "fortune_results",
+    "debt_repayments": {
+      "name": "debt_repayments",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
         "user_id": {
           "name": "user_id",
           "type": "text",
           "notNull": true
         },
-        "date": {
-          "name": "date",
+        "channel_id": {
+          "name": "channel_id",
           "type": "text",
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
+        "amount": {
+          "name": "amount",
+          "type": "integer",
           "notNull": true
         },
-        "facts": {
-          "name": "facts",
-          "type": "text",
+        "balance_after": {
+          "name": "balance_after",
+          "type": "integer",
           "notNull": true
         },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
+        "debt_after": {
+          "name": "debt_after",
+          "type": "integer",
           "notNull": true
         },
         "created_at": {
@@ -295,110 +367,14 @@
           "notNull": true
         }
       },
-      "compositePrimaryKeys": {
-        "fortune_results_user_id_date_kind_pk": {
+      "indexes": {
+        "debt_repayments_user": {
+          "name": "debt_repayments_user",
           "columns": [
             "user_id",
-            "date",
-            "kind"
+            "created_at"
           ],
-          "name": "fortune_results_user_id_date_kind_pk"
-        }
-      }
-    },
-    "chinchiro_omikuji": {
-      "name": "chinchiro_omikuji",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "text",
-          "notNull": true
-        },
-        "omikuji": {
-          "name": "omikuji",
-          "type": "text",
-          "notNull": true
-        },
-        "redraws": {
-          "name": "redraws",
-          "type": "integer",
-          "notNull": true
-        },
-        "first_balance": {
-          "name": "first_balance",
-          "type": "integer",
-          "notNull": true
-        },
-        "offering_total": {
-          "name": "offering_total",
-          "type": "integer",
-          "notNull": true
-        },
-        "blessing_left": {
-          "name": "blessing_left",
-          "type": "integer",
-          "notNull": true,
-          "default": 0
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "text",
-          "notNull": true
-        }
-      },
-      "compositePrimaryKeys": {
-        "chinchiro_omikuji_user_id_date_pk": {
-          "columns": [
-            "user_id",
-            "date"
-          ],
-          "name": "chinchiro_omikuji_user_id_date_pk"
-        }
-      }
-    },
-    "chinchiro_jackpot": {
-      "name": "chinchiro_jackpot",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "pool": {
-          "name": "pool",
-          "type": "integer",
-          "notNull": true
-        },
-        "carry_cents": {
-          "name": "carry_cents",
-          "type": "integer",
-          "notNull": true
-        },
-        "last_user_id": {
-          "name": "last_user_id",
-          "type": "text",
-          "notNull": false
-        },
-        "last_amount": {
-          "name": "last_amount",
-          "type": "integer",
-          "notNull": false
-        },
-        "last_won_at": {
-          "name": "last_won_at",
-          "type": "text",
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "text",
-          "notNull": true
+          "isUnique": false
         }
       }
     }

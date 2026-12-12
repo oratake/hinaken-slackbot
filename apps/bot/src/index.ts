@@ -1,19 +1,10 @@
 import { App } from "@slack/bolt";
-import { getDb, MethodRepository, SettingsRepository } from "@slackbot/db";
+import { getDb, MethodRepository } from "@slackbot/db";
 import { config } from "./config.js";
-import { methods } from "./methods/index.js";
-import { createDispatcher } from "./dispatcher.js";
-
-const NOTIFY_CHANNEL_KEY = "notify_channel_id";
-
-/**
- * Resolve the notification channel ID.
- * Priority: DB (app_settings) > env (NOTIFY_CHANNEL_ID) > undefined.
- * The env value is a fallback only — it is NOT written to the DB.
- */
-function getNotifyChannelId(settingsRepo: SettingsRepository): string | undefined {
-  return settingsRepo.get(NOTIFY_CHANNEL_KEY)?.value ?? config.notifyChannelIdEnv;
-}
+import { methods } from "./registry.js";
+import { registerBlackjackActions } from "./slack/actions.js";
+import { createDispatcher } from "./slack/dispatcher.js";
+import { registerNotifications } from "./slack/notifications.js";
 
 async function main() {
   if (!config.slackBotToken || !config.slackAppToken) {
@@ -22,9 +13,7 @@ async function main() {
   }
 
   const db = getDb(config.dbPath);
-  const methodRepo = new MethodRepository(db);
-  const settingsRepo = new SettingsRepository(db);
-  methodRepo.seed();
+  new MethodRepository(db).seed();
 
   const app = new App({
     token: config.slackBotToken,
@@ -38,34 +27,8 @@ async function main() {
     await dispatch(event as never);
   });
 
-  app.event("channel_created", async ({ event, client }) => {
-    const channelId = getNotifyChannelId(settingsRepo);
-    if (!channelId) {
-      console.warn("notify_channel_id not set (DB or env); skipping channel_created notification");
-      return;
-    }
-    const name = (event as { name?: string }).name;
-    const creator = (event as { creator?: string }).creator;
-    if (!name || !creator) return;
-    await client.chat.postMessage({
-      channel: channelId,
-      text: `<@${creator}> makes channel "#${name}"`,
-    });
-  });
-
-  app.event("emoji_changed", async ({ event, client }) => {
-    const ev = event as { subtype?: string; name?: string };
-    if (ev.subtype !== "add" || !ev.name) return;
-    const channelId = getNotifyChannelId(settingsRepo);
-    if (!channelId) {
-      console.warn("notify_channel_id not set (DB or env); skipping emoji_changed notification");
-      return;
-    }
-    await client.chat.postMessage({
-      channel: channelId,
-      text: `:tada: 新スタンプ :${ev.name}: が追加されました`,
-    });
-  });
+  registerBlackjackActions(app, db);
+  registerNotifications(app, db);
 
   await app.start();
   console.log("Slack bot started in Socket Mode");

@@ -2,23 +2,23 @@ import { useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { Button } from "./Button.js";
+import { WithInfo } from "./InfoTip.js";
 
-/** ページ上部のタイトル・説明・主操作 */
+/** ページ上部のタイトル・主操作。info はタイトル横の ⓘ から読む説明 */
 export function PageHeader({
   title,
-  description,
+  info,
   actions,
 }: {
   title: string;
-  description?: ReactNode;
+  info?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
+      <WithInfo label={title} info={info}>
         <h1 className="text-xl font-semibold tracking-tight text-fg">{title}</h1>
-        {description && <p className="mt-1 text-fg-muted">{description}</p>}
-      </div>
+      </WithInfo>
       {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
     </div>
   );
@@ -29,16 +29,22 @@ export function Card({ className, children }: { className?: string; children: Re
   return <section className={twMerge("rounded-card border border-border bg-surface", className)}>{children}</section>;
 }
 
-/** 見出しつきのカード。action は見出しの右端に置く(「すべて見る」など) */
+/**
+ * 見出しつきのカード。action は見出しの右端に置く(「すべて見る」など)。
+ * note は見出しの下に常に出す、データとしての注記(「新しい順に N 件」など)。
+ * info は見出し横の ⓘ から読む説明。
+ */
 export function Section({
   title,
   note,
+  info,
   action,
   className,
   children,
 }: {
   title: string;
   note?: string;
+  info?: ReactNode;
   action?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -47,7 +53,9 @@ export function Section({
     <Card className={className}>
       <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <h2 className="font-medium">{title}</h2>
+          <WithInfo label={title} info={info}>
+            <h2 className="font-medium">{title}</h2>
+          </WithInfo>
           {note && <p className="text-xs text-fg-muted">{note}</p>}
         </div>
         {action}

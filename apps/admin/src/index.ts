@@ -2,36 +2,15 @@ import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
-import {
-  getDb,
-  ChannelRepository,
-  DEFAULT_BALANCE,
-  MethodRepository,
-  PlayStatsRepository,
-  SettingsRepository,
-  UserBalanceRepository,
-  DAY_MS,
-  fillDaily,
-  jstDate,
-  jstStartOfDay,
-  summarizeUser,
-  type Play,
-} from "@slackbot/db";
-import { METHOD_IDS, METHOD_LABELS } from "@slackbot/shared";
-import * as v from "valibot";
+import { getDb } from "@slackbot/db";
 import { config, validateConfig } from "./config.js";
 import { registerAuthRoutes, sessionAuth } from "./auth.js";
-import { resolveProfiles, type UserProfile } from "./slackProfiles.js";
+import { botRoutes } from "./routes/bot.js";
+import { casinoRoutes } from "./routes/casino.js";
 
 validateConfig(config);
 
 const db = getDb(config.dbPath);
-const channelRepo = new ChannelRepository(db);
-const methodRepo = new MethodRepository(db);
-const settingsRepo = new SettingsRepository(db);
-const userBalanceRepo = new UserBalanceRepository(db);
-const playStatsRepo = new PlayStatsRepository(db);
-methodRepo.seed();
 
 const app = new Hono();
 
@@ -41,166 +20,16 @@ const app = new Hono();
 app.use("*", sessionAuth(config));
 registerAuthRoutes(app, config);
 
-// Channels
-app.get("/api/channels", (c) => {
-  return c.json(channelRepo.list());
-});
-
-const upsertChannelSchema = v.object({
-  channel_id: v.string(),
-  channel_name: v.string(),
-  enabled: v.boolean(),
-});
-
-app.post("/api/channels", async (c) => {
-  const body = await c.req.json();
-  const parsed = v.parse(upsertChannelSchema, body);
-  const row = channelRepo.upsert(parsed.channel_id, parsed.channel_name, parsed.enabled);
-  return c.json(row, 201);
-});
-
-const setChannelEnabledSchema = v.object({
-  enabled: v.boolean(),
-});
-
-app.put("/api/channels/:channel_id/enabled", async (c) => {
-  const channelId = c.req.param("channel_id");
-  const body = await c.req.json();
-  const parsed = v.parse(setChannelEnabledSchema, body);
-  const row = channelRepo.setEnabled(channelId, parsed.enabled);
-  if (!row) return c.json({ error: "not found" }, 404);
-  return c.json(row);
-});
-
-app.delete("/api/channels/:channel_id", (c) => {
-  const channelId = c.req.param("channel_id");
-  channelRepo.delete(channelId);
-  return c.body(null, 204);
-});
-
-// Methods
-app.get("/api/methods", (c) => {
-  const rows = methodRepo.list();
-  const byId = new Map(rows.map((r) => [r.method_id, r.enabled]));
-  return c.json(
-    METHOD_IDS.map((id) => ({
-      method_id: id,
-      label: METHOD_LABELS[id],
-      enabled: byId.get(id) ?? true,
-    }))
-  );
-});
-
-const setMethodEnabledSchema = v.object({
-  enabled: v.boolean(),
-});
-
-app.put("/api/methods/:method_id/enabled", async (c) => {
-  const methodId = c.req.param("method_id") as (typeof METHOD_IDS)[number];
-  if (!METHOD_IDS.includes(methodId)) {
-    return c.json({ error: "unknown method" }, 400);
-  }
-  const body = await c.req.json();
-  const parsed = v.parse(setMethodEnabledSchema, body);
-  const row = methodRepo.setEnabled(methodId, parsed.enabled);
-  return c.json(row);
-});
-
-// Ranking (長者番付): users with a balance row, richest first.
-// Profiles come from users.list (requires users:read scope); on failure or
-// when SLACK_BOT_TOKEN is unset, entries degrade to ID-only display.
-type Profiles = Map<string, UserProfile>;
-
-function userRef(profiles: Profiles, userId: string) {
-  const profile = profiles.get(userId);
-  return { user_id: userId, name: profile?.name ?? null, avatar_url: profile?.avatarUrl ?? null };
-}
-
-function rankingEntries(profiles: Profiles) {
-  return userBalanceRepo.listAll().map((r, i) => ({ rank: i + 1, ...userRef(profiles, r.user_id), balance: r.balance }));
-}
-
-/** 画面に出す勝負の形(ユーザー名とアイコンを足す)。 */
-function playView(profiles: Profiles, p: Play) {
-  return { ...p, ...userRef(profiles, p.user_id) };
-}
-
-app.get("/api/ranking", async (c) => {
-  const profiles = await resolveProfiles(config.slackBotToken);
-  return c.json(rankingEntries(profiles));
-});
-
-/** ダッシュボードの推移グラフと大勝負の期間(日)。 */
-const DASHBOARD_DAYS = 30;
-
-// Dashboard: KPI・日別のプレイ数・番付上位・大勝負・最近のプレイ
-app.get("/api/dashboard", async (c) => {
-  const now = new Date();
-  // 期間の始まりは、日本時間で (DASHBOARD_DAYS - 1) 日前の 0 時
-  const since = jstStartOfDay(jstDate(new Date(now.getTime() - (DASHBOARD_DAYS - 1) * DAY_MS)));
-  const profiles = await resolveProfiles(config.slackBotToken);
-  return c.json({
-    kpi: playStatsRepo.kpi(new Date(now.getTime() - 7 * DAY_MS)),
-    daily: fillDaily(playStatsRepo.dailyCounts(since), DASHBOARD_DAYS, now),
-    topRanking: rankingEntries(profiles).slice(0, 5),
-    bigGames: playStatsRepo.bigGames(since, 5).map((p) => playView(profiles, p)),
-    recentPlays: playStatsRepo.recent(10).map((p) => playView(profiles, p)),
-  });
-});
-
-/** Slack のユーザー ID(U / W + 英数字)と、デモユーザーの ID。 */
-const USER_ID_RE = /^[UW][A-Z0-9]{2,}$/;
-/** 個人ページの対戦履歴に出す件数。 */
-const USER_HISTORY_LIMIT = 50;
-
-// User page: ログインしていれば誰のページでも見られる(長者番付と同じ公開範囲)
-app.get("/api/users/:user_id", async (c) => {
-  const userId = c.req.param("user_id");
-  if (!USER_ID_RE.test(userId)) return c.json({ error: "invalid user id" }, 400);
-
-  const profiles = await resolveProfiles(config.slackBotToken);
-  const ranking = userBalanceRepo.listAll();
-  const rankIndex = ranking.findIndex((r) => r.user_id === userId);
-  const plays = playStatsRepo.listByUser(userId);
-  return c.json({
-    profile: {
-      ...userRef(profiles, userId),
-      // 軍資金の行がなければ、まだ遊んでいないので順位はなく、軍資金は初期値
-      rank: rankIndex >= 0 ? rankIndex + 1 : null,
-      totalUsers: ranking.length,
-      balance: ranking[rankIndex]?.balance ?? DEFAULT_BALANCE,
-      initialBalance: DEFAULT_BALANCE,
-    },
-    summary: summarizeUser(plays),
-    history: plays
-      .slice(-USER_HISTORY_LIMIT)
-      .reverse()
-      .map((p) => playView(profiles, p)),
-  });
-});
-
-// Settings
-app.get("/api/settings", (c) => {
-  return c.json(settingsRepo.list());
-});
-
-const setSettingSchema = v.object({
-  key: v.string(),
-  value: v.string(),
-});
-
-app.put("/api/settings", async (c) => {
-  const body = await c.req.json();
-  const parsed = v.parse(setSettingSchema, body);
-  const row = settingsRepo.set(parsed.key, parsed.value);
-  return c.json(row);
-});
+// パスは分割前と同じ /api/... のまま(クライアントとの互換)
+app.route("/api", botRoutes(db)); // ボット設定: channels / methods / settings
+app.route("/api", casinoRoutes(db, config.slackBotToken)); // カジノ: dashboard / ranking / users
 
 // Serve static SPA in production
 if (process.env.NODE_ENV === "production") {
   app.use("/*", serveStatic({ root: "./client/dist" }));
-  // SPA fallback: client-side routes (/dashboard, /channels, /methods, /ranking, /users/:id, /settings) must
-  // serve index.html so BrowserRouter can handle them on direct access.
+  // SPA fallback: client-side routes must serve index.html so BrowserRouter can handle them on direct access.
+  //   カジノ: /dashboard, /ranking, /users/:id
+  //   ボット設定: /channels, /methods(機能), /settings(通知)
   const indexHtml = readFileSync("./client/dist/index.html", "utf-8");
   app.get("*", (c) => {
     if (c.req.path.startsWith("/api/")) {

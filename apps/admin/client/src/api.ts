@@ -1,3 +1,5 @@
+import type { CommandCategory } from "@slackbot/shared";
+
 export interface Channel {
   channel_id: string;
   channel_name: string;
@@ -6,6 +8,7 @@ export interface Channel {
 
 export interface Method {
   method_id: string;
+  category: CommandCategory;
   label: string;
   enabled: boolean;
 }
@@ -37,12 +40,15 @@ export interface RankingEntry {
   user_id: string;
   name: string | null;
   avatar_url: string | null;
+  /** 手元の残高と、ブラックジャックの卓に保留中の賭け金の合計 */
   balance: number;
+  /** うち、ブラックジャックの卓に保留中の賭け金 */
+  pending: number;
 }
 
-export type GameId = "chohan" | "chinchiro";
+export type GameId = "chohan" | "chinchiro" | "blackjack";
 
-/** 勝負 1 回分(丁半・チンチロ共通の形。サーバーの Play にユーザー名とアイコンを足したもの) */
+/** 勝負 1 回分(丁半・チンチロ・ブラックジャック共通の形。サーバーの Play にユーザー名とアイコンを足したもの) */
 export interface Play {
   game: GameId;
   id: number;
@@ -63,11 +69,24 @@ export interface Play {
   dealer_hand: string | null;
   /** 親の役で決着した回は "" */
   player_hand: string | null;
+  /** ブラックジャックのみ。各ハンドとディーラーの札(JSON 文字列) */
+  player_cards: string | null;
+  dealer_cards: string | null;
 }
 
 export interface Dashboard {
-  kpi: { totalPlays: number; activeUsers: number; totalBalance: number; totalUsers: number; grantCount: number };
-  daily: { date: string; chohan: number; chinchiro: number }[];
+  kpi: {
+    totalPlays: number;
+    activeUsers: number;
+    totalBalance: number;
+    totalUsers: number;
+    grantCount: number;
+    /** 帝愛ファイナンスの貸付残高(全員の残りの借金の合計) */
+    outstandingDebt: number;
+    /** これまでに返済された額の合計 */
+    repaidTotal: number;
+  };
+  daily: { date: string; chohan: number; chinchiro: number; blackjack: number }[];
   topRanking: RankingEntry[];
   bigGames: Play[];
   recentPlays: Play[];
@@ -92,7 +111,10 @@ export interface UserPageData {
     avatar_url: string | null;
     rank: number | null;
     totalUsers: number;
+    /** 手元の残高と、ブラックジャックの卓に保留中の賭け金の合計 */
     balance: number;
+    /** うち、ブラックジャックの卓に保留中の賭け金 */
+    pending: number;
     /** 初めて遊ぶときの軍資金 */
     initialBalance: number;
   };
@@ -111,6 +133,10 @@ export interface UserPageData {
     };
     chohanPicks: { cho: { plays: number; wins: number }; han: { plays: number; wins: number } };
   };
+  /** 帝愛ファイナンスとの取引 */
+  debt: { borrowed: number; repaid: number; outstanding: number };
+  /** 返済履歴(新しい順) */
+  repayments: { id: number; amount: number; debt_after: number; created_at: string }[];
   /** 新しい順 */
   history: Play[];
 }
