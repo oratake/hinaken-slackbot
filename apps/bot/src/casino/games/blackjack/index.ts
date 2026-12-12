@@ -130,13 +130,6 @@ type StartResult =
 
 export const blackjackMethod: BotMethod = {
   id: "blackjack",
-  category: "casino",
-  label: "ブラックジャック",
-  usage: [
-    { command: "BJ: $100", description: "ディーラーとブラックジャックで勝負する" },
-    { command: "BJ: 軍資金", description: "自分の軍資金を見る" },
-  ],
-
   match(text: string): boolean {
     const t = text.trim();
     return BET_RE.test(t) || BALANCE_RE.test(t);

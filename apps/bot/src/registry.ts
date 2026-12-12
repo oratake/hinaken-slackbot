@@ -1,3 +1,4 @@
+import type { MethodId } from "@slackbot/shared";
 import type { BotMethod } from "./method.js";
 import { blackjackMethod } from "./casino/games/blackjack/index.js";
 import { chinchiroMethod } from "./casino/games/chinchiro.js";
@@ -8,13 +9,16 @@ import { createHelpMethod } from "./tools/help.js";
 import { radixMethod } from "./tools/radix.js";
 import { repayMethod } from "./casino/repay.js";
 
-export const methods: BotMethod[] = [
-  dededeMethod,
-  diceMethod,
-  radixMethod,
-  chohanMethod,
-  chinchiroMethod,
-  blackjackMethod,
-  repayMethod,
-  createHelpMethod(() => methods),
-];
+/** カタログの id ごとに実装を 1 つ。カタログにコマンドを足して登録を忘れると型エラーになる。並び順が照合の順。 */
+const byId: Record<MethodId, BotMethod> = {
+  dedede: dededeMethod,
+  dice: diceMethod,
+  radix: radixMethod,
+  chohan: chohanMethod,
+  chinchiro: chinchiroMethod,
+  blackjack: blackjackMethod,
+  repay: repayMethod,
+  help: createHelpMethod(),
+};
+
+export const methods: BotMethod[] = Object.values(byId);

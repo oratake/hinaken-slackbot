@@ -1,3 +1,5 @@
+import type { CommandCategory } from "@slackbot/shared";
+
 export interface Channel {
   channel_id: string;
   channel_name: string;
@@ -6,6 +8,7 @@ export interface Channel {
 
 export interface Method {
   method_id: string;
+  category: CommandCategory;
   label: string;
   enabled: boolean;
 }

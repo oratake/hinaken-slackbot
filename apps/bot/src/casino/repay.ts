@@ -9,9 +9,6 @@ export const MIN_BALANCE_AFTER = 1;
 
 export const repayMethod: BotMethod = {
   id: "repay",
-  category: "casino",
-  label: "返済",
-  usage: [{ command: "返済: $10", description: "帝愛ファイナンスに借金を返す" }],
 
   match(text: string): boolean {
     return REPAY_RE.test(text.trim());

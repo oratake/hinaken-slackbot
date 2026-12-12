@@ -3,30 +3,29 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
-import type { BotMethod, MethodContext } from "../method.js";
+import { COMMAND_CATALOG, METHOD_IDS, type CommandEntry } from "@slackbot/shared";
+import type { MethodContext } from "../method.js";
 import { createHelpMethod, formatCommandList } from "./help.js";
 import { methods } from "../registry.js";
 
 const ADMIN_URL = "https://hinaken-slackbot-admin.oratake.uk/";
 
-const fooMethod: BotMethod = {
-  id: "foo",
-  category: "tool",
-  label: "Foo",
-  usage: [{ command: "foo", description: "Foo をする" }],
-  match: () => false,
-  execute: async () => undefined,
-};
-const barMethod: BotMethod = {
-  id: "bar",
-  category: "tool",
-  label: "Bar",
-  usage: [{ command: "bar", description: "Bar をする" }],
-  match: () => false,
-  execute: async () => undefined,
-};
+const catalog: CommandEntry[] = [
+  { id: "foo", category: "tool", label: "Foo", usage: [{ command: "foo", description: "Foo をする" }] },
+  { id: "bar", category: "tool", label: "Bar", usage: [{ command: "bar", description: "Bar をする" }] },
+  {
+    id: "baz",
+    category: "casino",
+    label: "Baz",
+    usage: [
+      { command: "baz", description: "Baz をする" },
+      { command: "baz: 旧", description: "互換", hidden: true },
+    ],
+  },
+  ...COMMAND_CATALOG.filter((c) => c.id === "help"),
+];
 
-const helpMethod = createHelpMethod(() => [fooMethod, barMethod, helpMethod]);
+const helpMethod = createHelpMethod(catalog);
 
 function ctxWithMethods(enabled: Record<string, boolean>): MethodContext {
   const sqlite = new Database(":memory:");
@@ -68,12 +67,16 @@ describe("helpMethod", () => {
   });
 
   it("lists only enabled methods for 'コマンド一覧'", async () => {
-    const ctx = ctxWithMethods({ foo: true, bar: false, help: true });
+    const ctx = ctxWithMethods({ foo: true, bar: false, baz: true, help: true });
     const result = await helpMethod.execute("コマンド一覧", ctx);
     expect(result?.text).toBe(
       [
         "*コマンド一覧*",
+        "*賭場*",
+        "• `baz` … Baz をする",
+        "*ツール*",
         "• `foo` … Foo をする",
+        "*ヘルプ*",
         "• `コマンド一覧` … この一覧を出す",
         "• `helpくれ` … 管理画面の URL を出す",
         `詳しくは管理画面: ${ADMIN_URL}`,
@@ -83,20 +86,25 @@ describe("helpMethod", () => {
 });
 
 describe("registered methods", () => {
-  it("all have at least one usage line", () => {
-    for (const m of methods) expect(m.usage?.length, m.id).toBeGreaterThan(0);
+  it("are registered under their own catalog id", () => {
+    expect(methods.map((m) => m.id)).toEqual(METHOD_IDS);
+  });
+
+  it("each catalog entry has at least one listed usage line", () => {
+    const entries: readonly CommandEntry[] = COMMAND_CATALOG;
+    for (const c of entries) expect(c.usage.filter((u) => !u.hidden).length, c.id).toBeGreaterThan(0);
   });
 
   it("each usage example is answered by its own method", () => {
-    for (const m of methods) {
-      for (const u of m.usage ?? []) {
-        expect(methods.find((x) => x.match(u.command))?.id, u.command).toBe(m.id);
+    for (const c of COMMAND_CATALOG) {
+      for (const u of c.usage) {
+        expect(methods.find((x) => x.match(u.command))?.id, u.command).toBe(c.id);
       }
     }
   });
 
-  it("formats every registered method", () => {
-    const text = formatCommandList(methods);
+  it("formats the whole catalog", () => {
+    const text = formatCommandList(COMMAND_CATALOG);
     expect(text).toContain("`2D6`");
     expect(text).toContain("`チンチロ: $100`");
   });

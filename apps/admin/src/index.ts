@@ -20,7 +20,7 @@ import {
   summarizeUser,
   type Play,
 } from "@slackbot/db";
-import { METHOD_IDS, METHOD_LABELS } from "@slackbot/shared";
+import { COMMAND_CATALOG, METHOD_IDS, type MethodId } from "@slackbot/shared";
 import * as v from "valibot";
 import { config, validateConfig } from "./config.js";
 import { registerAuthRoutes, sessionAuth } from "./auth.js";
@@ -88,10 +88,11 @@ app.get("/api/methods", (c) => {
   const rows = methodRepo.list();
   const byId = new Map(rows.map((r) => [r.method_id, r.enabled]));
   return c.json(
-    METHOD_IDS.map((id) => ({
-      method_id: id,
-      label: METHOD_LABELS[id],
-      enabled: byId.get(id) ?? true,
+    COMMAND_CATALOG.map((c) => ({
+      method_id: c.id,
+      category: c.category,
+      label: c.label,
+      enabled: byId.get(c.id) ?? true,
     }))
   );
 });
@@ -101,7 +102,7 @@ const setMethodEnabledSchema = v.object({
 });
 
 app.put("/api/methods/:method_id/enabled", async (c) => {
-  const methodId = c.req.param("method_id") as (typeof METHOD_IDS)[number];
+  const methodId = c.req.param("method_id") as MethodId;
   if (!METHOD_IDS.includes(methodId)) {
     return c.json({ error: "unknown method" }, 400);
   }
