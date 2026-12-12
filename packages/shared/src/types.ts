@@ -23,9 +23,9 @@ export interface ChannelWithStatus extends AllowedChannel {
   is_registered: true;
 }
 
-export type MethodId = "dedede" | "dice" | "radix" | "chohan" | "chinchiro" | "blackjack" | "help";
+export type MethodId = "dedede" | "dice" | "radix" | "chohan" | "chinchiro" | "blackjack" | "repay" | "help";
 
-export const METHOD_IDS: MethodId[] = ["dedede", "dice", "radix", "chohan", "chinchiro", "blackjack", "help"];
+export const METHOD_IDS: MethodId[] = ["dedede", "dice", "radix", "chohan", "chinchiro", "blackjack", "repay", "help"];
 
 export const METHOD_LABELS: Record<MethodId, string> = {
   dedede: "デデデN連ガチャ",
@@ -34,5 +34,6 @@ export const METHOD_LABELS: Record<MethodId, string> = {
   chohan: "丁半博打",
   chinchiro: "チンチロリン",
   blackjack: "ブラックジャック",
+  repay: "返済",
   help: "ヘルプ",
 };

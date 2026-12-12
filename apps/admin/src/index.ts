@@ -6,6 +6,7 @@ import {
   getDb,
   ChannelRepository,
   DEFAULT_BALANCE,
+  DebtRepository,
   MethodRepository,
   PlayStatsRepository,
   SettingsRepository,
@@ -31,6 +32,7 @@ const methodRepo = new MethodRepository(db);
 const settingsRepo = new SettingsRepository(db);
 const userBalanceRepo = new UserBalanceRepository(db);
 const playStatsRepo = new PlayStatsRepository(db);
+const debtRepo = new DebtRepository(db);
 methodRepo.seed();
 
 const app = new Hono();
@@ -139,8 +141,13 @@ app.get("/api/dashboard", async (c) => {
   // 期間の始まりは、日本時間で (DASHBOARD_DAYS - 1) 日前の 0 時
   const since = jstStartOfDay(jstDate(new Date(now.getTime() - (DASHBOARD_DAYS - 1) * DAY_MS)));
   const profiles = await resolveProfiles(config.slackBotToken);
+  const debt = debtRepo.totals();
   return c.json({
-    kpi: playStatsRepo.kpi(new Date(now.getTime() - 7 * DAY_MS)),
+    kpi: {
+      ...playStatsRepo.kpi(new Date(now.getTime() - 7 * DAY_MS)),
+      outstandingDebt: debt.outstanding,
+      repaidTotal: debt.repaid,
+    },
     daily: fillDaily(playStatsRepo.dailyCounts(since), DASHBOARD_DAYS, now),
     topRanking: rankingEntries(profiles).slice(0, 5),
     bigGames: playStatsRepo.bigGames(since, 5).map((p) => playView(profiles, p)),
@@ -162,6 +169,7 @@ app.get("/api/users/:user_id", async (c) => {
   const ranking = userBalanceRepo.listAll();
   const rankIndex = ranking.findIndex((r) => r.user_id === userId);
   const plays = playStatsRepo.listByUser(userId);
+  const repayments = debtRepo.listByUser(userId);
   return c.json({
     profile: {
       ...userRef(profiles, userId),
@@ -171,7 +179,12 @@ app.get("/api/users/:user_id", async (c) => {
       balance: ranking[rankIndex]?.balance ?? DEFAULT_BALANCE,
       initialBalance: DEFAULT_BALANCE,
     },
-    summary: summarizeUser(plays),
+    summary: summarizeUser(plays, repayments),
+    debt: debtRepo.summary(userId),
+    // 新しい順
+    repayments: repayments
+      .map((r) => ({ id: r.id, amount: r.amount, debt_after: r.debt_after, created_at: r.created_at }))
+      .reverse(),
     history: plays
       .slice(-USER_HISTORY_LIMIT)
       .reverse()

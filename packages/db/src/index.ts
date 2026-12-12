@@ -10,4 +10,5 @@ export * from "./repositories/betHistoryRepository.js";
 export * from "./repositories/chinchiroHistoryRepository.js";
 export * from "./repositories/blackjackGameRepository.js";
 export * from "./repositories/playStatsRepository.js";
+export * from "./repositories/debtRepository.js";
 export * from "./stats.js";

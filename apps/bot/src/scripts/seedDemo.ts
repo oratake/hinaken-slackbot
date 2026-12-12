@@ -5,6 +5,7 @@
  * 勝負は本物の chohanMethod / chinchiroMethod / blackjackMethod(とボタン操作の処理)を
  * そのまま実行するので、
  * 軍資金の精算・帝愛ファイナンスの貸付・履歴の書き方は本番と同じになる。
+ * 何人かは勝負の後に repayMethod で借金を返す(完済する人と、返済中の人を作る)。
  *
  * データを守るための約束:
  * - NODE_ENV=production では何もせずに終了する(Docker の bot / admin は production で動く)
@@ -16,6 +17,7 @@ import type { WebClient } from "@slack/web-api";
 import {
   BlackjackGameRepository,
   DAY_MS,
+  DebtRepository,
   UserBalanceRepository,
   closeDb,
   getDb,
@@ -32,14 +34,29 @@ import { blackjackMethod, handleBlackjackAction, toState } from "../methods/blac
 import { ACTION_PREFIX, encodeButtonValue } from "../methods/blackjack/view.js";
 import { chinchiroMethod } from "../methods/chinchiro.js";
 import { chohanMethod } from "../methods/chohan.js";
+import { repayMethod } from "../methods/repay.js";
 
 const DAYS = 60;
 const DEMO_CHANNEL_ID = `${DEMO_CHANNEL_PREFIX}001`;
 const DEMO_LIKE = `${DEMO_USER_PREFIX}%`;
 /** デモの行を読み書きするテーブル(すべて user_id 列を持つ) */
-const TABLES = ["bet_history", "chinchiro_history", "blackjack_games", "user_balances"] as const;
+const TABLES = ["bet_history", "chinchiro_history", "blackjack_games", "debt_repayments", "user_balances"] as const;
 /** ブラックジャックを選ぶ確率(残りはデモユーザーごとの割合でチンチロと丁半に分ける) */
 const BLACKJACK_RATE = 0.25;
+/**
+ * 帝愛ファイナンスに返済するデモユーザー。
+ * full は手元に余裕があるときに一括で完済し(完済した人)、partial はときどき $1 ずつ返す(返済中の人)。
+ */
+const REPAYERS: Readonly<Record<string, "full" | "partial">> = {
+  UDEMO003: "full",
+  UDEMO004: "full",
+  UDEMO001: "partial",
+  UDEMO007: "partial",
+};
+/** full の人が完済した後も手元に残したい軍資金 */
+const FULL_REPAY_CUSHION = 10;
+/** partial の人が、勝負の後に返済する確率 */
+const PARTIAL_REPAY_RATE = 0.3;
 
 /** Slack には送らない。メソッドが呼ぶ chat.* を空振りさせる */
 const silentClient = {
@@ -121,6 +138,23 @@ async function playBlackjack(db: DrizzleDB, user: DemoUser): Promise<void> {
   throw new Error(`ブラックジャックの卓 ${user.id} が決着しませんでした`);
 }
 
+/** 返済するデモユーザーなら、勝負の後に本物の repayMethod で返済する */
+async function maybeRepay(db: DrizzleDB, user: DemoUser, ctx: MethodContext): Promise<void> {
+  const style = REPAYERS[user.id];
+  if (!style) return;
+  const debt = new DebtRepository(db).outstanding(user.id);
+  if (debt < 1) return;
+  const balance = new UserBalanceRepository(db).get(user.id);
+  if (style === "full") {
+    if (balance - debt < FULL_REPAY_CUSHION) return;
+    await repayMethod.execute(`返済: $${debt}`, ctx);
+  } else {
+    // 返済後も $1 は手元に残す
+    if (balance < 2 || Math.random() >= PARTIAL_REPAY_RATE) return;
+    await repayMethod.execute("返済: $1", ctx);
+  }
+}
+
 interface ScheduledPlay {
   user: DemoUser;
   at: Date;
@@ -163,10 +197,17 @@ async function seed(db: DrizzleDB): Promise<number> {
       const method = text.startsWith("チンチロ") ? chinchiroMethod : chohanMethod;
       await method.execute(text, ctxFor(user));
     }
+    await maybeRepay(db, user, ctxFor(user));
 
     // いま書かれた行(作成時刻が投入開始より後)を、予定の時刻に付け替える
     const iso = at.toISOString();
+    // 返済は勝負の 1 分後(投入開始の時刻は超えない)
+    const repaidIso = new Date(Math.min(at.getTime() + 60 * 1000, startedAt.getTime() - 1)).toISOString();
     db.transaction((tx) => {
+      tx.run(
+        sql`UPDATE debt_repayments SET created_at = ${repaidIso}
+             WHERE user_id = ${user.id} AND created_at >= ${startedAt.toISOString()}`,
+      );
       for (const table of ["bet_history", "chinchiro_history"] as const) {
         tx.run(
           sql`UPDATE ${sql.identifier(table)} SET created_at = ${iso}

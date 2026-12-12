@@ -39,7 +39,11 @@ function DashboardBody({ data }: { data: Dashboard }) {
         <Kpi label="累計の勝負" value={`${kpi.totalPlays.toLocaleString()} 回`} />
         <Kpi label="直近 7 日に遊んだ人" value={`${kpi.activeUsers} 人`} note={`全 ${kpi.totalUsers} 人中`} />
         <Kpi label="軍資金の合計" value={formatBalance(kpi.totalBalance)} />
-        <Kpi label="帝愛ファイナンスの貸付" value={`${kpi.grantCount} 回`} />
+        <Kpi
+          label="帝愛ファイナンスの貸付残高"
+          value={formatBalance(kpi.outstandingDebt)}
+          note={`貸付 ${kpi.grantCount.toLocaleString()} 回 / 返済 ${formatBalance(kpi.repaidTotal)}`}
+        />
       </dl>
 
       <Section title="日別の勝負の数" note="直近 30 日・日本時間">
