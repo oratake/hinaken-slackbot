@@ -19,10 +19,12 @@ const setSettingSchema = v.object({
 });
 
 /** ボット設定: 応答するチャンネル・機能の ON/OFF・通知先などの設定。 */
-export function slackRoutes(db: DrizzleDB): Hono {
+export function botRoutes(db: DrizzleDB): Hono {
   const channelRepo = new ChannelRepository(db);
   const methodRepo = new MethodRepository(db);
   const settingsRepo = new SettingsRepository(db);
+  // カタログにあって DB にない機能の行を足す(冪等)
+  methodRepo.seed();
   const app = new Hono();
 
   // Channels

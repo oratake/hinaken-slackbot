@@ -60,6 +60,8 @@ const navRowClass =
   "flex items-center gap-3 rounded-control px-3 text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none";
 const activeClass = "bg-accent-soft font-medium text-accent";
 const activeRowClass = `${activeClass} hover:bg-accent-soft hover:text-accent`;
+/** サイドバーとメニューのセクション見出し(余白は呼び出し側で足す) */
+const sectionLabelClass = "px-3 text-[11px] font-medium tracking-wide text-fg-muted";
 
 function displayNameOf(me: Me): string {
   return me.name ?? me.email ?? me.sub;
@@ -145,7 +147,7 @@ function SidebarContent({
             {collapsed ? (
               <div aria-hidden className="mx-3 mb-2 border-t border-border" />
             ) : (
-              <h2 className="mb-1 px-3 text-[11px] font-medium tracking-wide text-fg-muted">{section.label}</h2>
+              <h2 className={twMerge(sectionLabelClass, "mb-1")}>{section.label}</h2>
             )}
             <ul aria-label={section.label} className="flex flex-col gap-0.5">
               {section.items.map(({ to, label, icon: Icon }) => (
@@ -280,7 +282,7 @@ function MobileFooter({ me }: { me: Me | null }) {
                 <MenuLink {...myPage} />
               </ul>
             )}
-            <h2 className="mt-2 px-3 text-[11px] font-medium tracking-wide text-fg-muted">{BOT_SECTION.label}</h2>
+            <h2 className={twMerge(sectionLabelClass, "mt-2")}>{BOT_SECTION.label}</h2>
             <ul aria-label={BOT_SECTION.label} className="flex flex-col gap-0.5">
               {BOT_SECTION.items.map((item) => (
                 <MenuLink key={item.to} {...item} />

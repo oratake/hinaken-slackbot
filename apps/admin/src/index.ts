@@ -2,16 +2,15 @@ import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { getDb, MethodRepository } from "@slackbot/db";
+import { getDb } from "@slackbot/db";
 import { config, validateConfig } from "./config.js";
 import { registerAuthRoutes, sessionAuth } from "./auth.js";
+import { botRoutes } from "./routes/bot.js";
 import { casinoRoutes } from "./routes/casino.js";
-import { slackRoutes } from "./routes/slack.js";
 
 validateConfig(config);
 
 const db = getDb(config.dbPath);
-new MethodRepository(db).seed();
 
 const app = new Hono();
 
@@ -22,7 +21,7 @@ app.use("*", sessionAuth(config));
 registerAuthRoutes(app, config);
 
 // パスは分割前と同じ /api/... のまま(クライアントとの互換)
-app.route("/api", slackRoutes(db)); // ボット設定: channels / methods / settings
+app.route("/api", botRoutes(db)); // ボット設定: channels / methods / settings
 app.route("/api", casinoRoutes(db, config.slackBotToken)); // カジノ: dashboard / ranking / users
 
 // Serve static SPA in production
