@@ -25,7 +25,13 @@ import {
   jstStartOfDay,
   type DrizzleDB,
 } from "@slackbot/db";
-import { DEMO_CHANNEL_PREFIX, DEMO_USERS, DEMO_USER_PREFIX, type DemoUser } from "@slackbot/shared";
+import {
+  DEMO_CHANNEL_PREFIX,
+  DEMO_USERS,
+  DEMO_USER_PREFIX,
+  MIN_BALANCE_AFTER_REPAY,
+  type DemoUser,
+} from "@slackbot/shared";
 import { sql } from "drizzle-orm";
 import { config } from "../config.js";
 import type { MethodContext } from "../method.js";
@@ -34,7 +40,7 @@ import { blackjackMethod, handleBlackjackAction, toState } from "../casino/games
 import { ACTION_PREFIX, encodeButtonValue } from "../casino/games/blackjack/view.js";
 import { chinchiroMethod } from "../casino/games/chinchiro.js";
 import { chohanMethod } from "../casino/games/chohan.js";
-import { MIN_BALANCE_AFTER, repayMethod } from "../casino/repay.js";
+import { repayMethod } from "../casino/repay.js";
 
 const DAYS = 60;
 const DEMO_CHANNEL_ID = `${DEMO_CHANNEL_PREFIX}001`;
@@ -150,8 +156,8 @@ async function maybeRepay(db: DrizzleDB, user: DemoUser, ctx: MethodContext): Pr
     if (balance - debt < FULL_REPAY_CUSHION) return;
     await repayMethod.execute(`返済: $${debt}`, ctx);
   } else {
-    // 返済後も MIN_BALANCE_AFTER は手元に残す
-    if (balance <= MIN_BALANCE_AFTER) return;
+    // 返済後も MIN_BALANCE_AFTER_REPAY は手元に残す
+    if (balance <= MIN_BALANCE_AFTER_REPAY) return;
     await repayMethod.execute("返済: $1", ctx);
   }
 }

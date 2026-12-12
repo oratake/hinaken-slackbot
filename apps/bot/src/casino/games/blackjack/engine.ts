@@ -1,13 +1,18 @@
+import {
+  BLACKJACK_DEALER_STANDS_ON,
+  BLACKJACK_DECKS,
+  BLACKJACK_MAX_HANDS,
+  BLACKJACK_NATURAL_PAYOUT,
+} from "@slackbot/shared";
+
 export type Suit = "S" | "H" | "D" | "C";
 export type Rank = "A" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "J" | "Q" | "K";
 export interface Card { rank: Rank; suit: Suit }
 export type Rng = () => number;
-export const DECKS = 6;
-export const MAX_HANDS = 4;
 export const SUITS: readonly Suit[] = ["S", "H", "D", "C"];
 export const RANKS: readonly Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
-export function createShoe(rng: Rng, decks = DECKS): Card[] {
+export function createShoe(rng: Rng, decks = BLACKJACK_DECKS): Card[] {
   if (!Number.isInteger(decks) || decks < 0) throw new Error("Invalid deck count");
   const shoe: Card[] = [];
   for (let deck = 0; deck < decks; deck++) {
@@ -105,7 +110,7 @@ export function legalActions(state: GameState, availableBalance: number): Action
   const actions: Action[] = ["hit", "stand"];
   if (hand.cards.length === 2 && !hand.splitAces && availableBalance >= hand.bet) {
     actions.push("double");
-    if (state.hands.length < MAX_HANDS
+    if (state.hands.length < BLACKJACK_MAX_HANDS
       && rankValue(hand.cards[0].rank) === rankValue(hand.cards[1].rank)) {
       actions.push("split");
     }
@@ -121,7 +126,7 @@ function advance(state: GameState): GameState {
   }
   if (!state.hands.every((hand) => hand.status === "bust")) {
     // ソフト17でもスタンドする。
-    while (handValue(state.dealer).total < 17) state.dealer.push(draw(state.shoe));
+    while (handValue(state.dealer).total < BLACKJACK_DEALER_STANDS_ON) state.dealer.push(draw(state.shoe));
   }
   state.phase = "finished";
   return state;
@@ -186,7 +191,7 @@ export function settle(state: GameState): { results: HandResult[]; totalBet: num
       payout = natural ? hand.bet : 0;
     } else if (natural) {
       outcome = "blackjack";
-      payout = hand.bet + Math.floor(hand.bet * 1.5);
+      payout = hand.bet + Math.floor(hand.bet * BLACKJACK_NATURAL_PAYOUT);
     } else {
       const total = handValue(hand.cards).total;
       outcome = hand.status === "bust" ? "lose"

@@ -1,5 +1,6 @@
 import type { WebClient } from "@slack/web-api";
 import { BlackjackGameRepository, type DrizzleDB } from "@slackbot/db";
+import { GRANT_AMOUNT } from "@slackbot/shared";
 import type { MethodResult } from "../method.js";
 
 /**
@@ -10,9 +11,6 @@ import type { MethodResult } from "../method.js";
 /** 帝愛ファイナンスの名義。貸付と返済のメッセージの差出人。 */
 const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
 const TEIAI_ICON_EMOJI = ":teiai_group:";
-
-/** 救済貸付額($0 になったユーザーに $1 が貸し付けられる)。 */
-export const GRANT_AMOUNT = 1;
 
 /** 金額の表示(例: $1,234)。 */
 export function fmt(n: number): string {

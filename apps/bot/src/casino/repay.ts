@@ -1,11 +1,9 @@
 import { DebtRepository, UserBalanceRepository } from "@slackbot/db";
+import { MIN_BALANCE_AFTER_REPAY } from "@slackbot/shared";
 import type { BotMethod, MethodContext, MethodResult } from "../method.js";
 import { fmt, teiaiReply } from "./bank.js";
 
 const REPAY_RE = /^返済[:：]\s*\$\s*(\d+)\s*$/;
-
-/** 返済後も手元に残す軍資金。$0 では賭けられず、貸付も勝負の後にしか出ないため。 */
-export const MIN_BALANCE_AFTER = 1;
 
 export const repayMethod: BotMethod = {
   id: "repay",
@@ -36,12 +34,12 @@ export const repayMethod: BotMethod = {
 
       const balance = balanceRepo.get(userId);
       // ここに来るのは amount <= debt のときなので、上限は debt ではなく手元の額で決まる
-      const max = balance - MIN_BALANCE_AFTER;
+      const max = balance - MIN_BALANCE_AFTER_REPAY;
       if (amount > max) {
         return teiaiReply(
           max > 0
-            ? `返済後も軍資金を ${fmt(MIN_BALANCE_AFTER)} 以上残してください(いま返済できるのは最大 ${fmt(max)})。`
-            : `返済後も軍資金を ${fmt(MIN_BALANCE_AFTER)} 以上残してください(いまの軍資金 ${fmt(balance)} では返済できません)。`
+            ? `返済後も軍資金を ${fmt(MIN_BALANCE_AFTER_REPAY)} 以上残してください(いま返済できるのは最大 ${fmt(max)})。`
+            : `返済後も軍資金を ${fmt(MIN_BALANCE_AFTER_REPAY)} 以上残してください(いまの軍資金 ${fmt(balance)} では返済できません)。`
         );
       }
 

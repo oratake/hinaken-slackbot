@@ -8,8 +8,9 @@ import {
   type StoredCard,
   type StoredHand,
 } from "@slackbot/db";
+import { GRANT_AMOUNT } from "@slackbot/shared";
 import type { BotMethod, MethodContext, MethodResult } from "../../../method.js";
-import { fmt, GRANT_AMOUNT, needsGrant, postGrant } from "../../bank.js";
+import { fmt, needsGrant, postGrant } from "../../bank.js";
 import {
   applyAction,
   createShoe,

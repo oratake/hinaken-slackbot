@@ -1,9 +1,10 @@
 import { eq, sql } from "drizzle-orm";
+import { INITIAL_BALANCE } from "@slackbot/shared";
 import type { DrizzleDB } from "../types.js";
 import { userBalances } from "../schema.js";
 
-/** Users without a `user_balances` row start with this balance. */
-export const DEFAULT_BALANCE = 10;
+/** Users without a `user_balances` row start with this balance(値は shared のルール定数)。 */
+export const DEFAULT_BALANCE = INITIAL_BALANCE;
 
 export interface RankedBalance {
   user_id: string;

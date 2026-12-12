@@ -184,9 +184,20 @@ export function registerAuthRoutes(app: Hono, config: Config): void {
 }
 
 /**
+ * ログインなしで開けるパス。どれもユーザーのデータを含まない。
+ * - `/` と `/docs`: 遊び方(公開ドキュメント)。SPA の index.html を返す
+ * - `/assets/*`: Vite が出力する JS / CSS(ビルド成果物で、データは含まない)
+ * - `/api/me`: 未ログインなら `{ user: null }` を返し、SPA がゲスト表示に切り替える
+ */
+export function isPublicPath(path: string): boolean {
+  return path === "/" || path === "/docs" || path.startsWith("/assets/") || path === "/api/me";
+}
+
+/**
  * Session auth middleware. Replaces the former basicAuth:
  * - /auth/* routes stay public (login/callback/logout)
- * - /api/* returns 401 JSON when unauthenticated
+ * - isPublicPath のパスは未ログインでも通す(user は未設定のまま)
+ * - それ以外の /api/* returns 401 JSON when unauthenticated
  * - everything else redirects to the Slack login flow
  */
 export function sessionAuth(config: Config) {
@@ -208,7 +219,11 @@ export function sessionAuth(config: Config) {
       }
     }
     if (!user) {
-      deleteCookie(c, SESSION_COOKIE, { path: "/" });
+      if (token) deleteCookie(c, SESSION_COOKIE, { path: "/" });
+      if (isPublicPath(c.req.path)) {
+        await next();
+        return;
+      }
       if (c.req.path.startsWith("/api/")) {
         return c.json({ error: "unauthorized" }, 401);
       }

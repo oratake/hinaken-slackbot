@@ -1,6 +1,7 @@
 import { UserBalanceRepository, BetHistoryRepository } from "@slackbot/db";
+import { GRANT_AMOUNT } from "@slackbot/shared";
 import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
-import { fmt, GRANT_AMOUNT, needsGrant, pendingStake, postGrant } from "../bank.js";
+import { fmt, needsGrant, pendingStake, postGrant } from "../bank.js";
 
 const BET_RE = /^丁半[:：]\s*(半|丁)\s*\$\s*(\d+)\s*$/;
 
