@@ -255,14 +255,14 @@ describe("DebtRepository", () => {
     expect(repo.summary("U1")).toEqual({ borrowed: 3, repaid: 2, outstanding: 1 });
     expect(repo.outstanding("U1")).toBe(1);
     expect(repo.listByUser("U1").map((r) => r.debt_after)).toEqual([2, 1]);
-    expect(repo.totals()).toEqual({ borrowed: 3, repaid: 2, outstanding: 1 });
+    expect(repo.summary()).toEqual({ borrowed: 3, repaid: 2, outstanding: 1 });
   });
 
   it("record は時刻を付けて 1 行記録する", () => {
     const row = repo.record({ user_id: "U1", channel_id: "C1", amount: 2, balance_after: 8, debt_after: 0 });
     expect(row).toMatchObject({ amount: 2, balance_after: 8, debt_after: 0 });
     expect(row.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    expect(repo.repaid("U1")).toBe(2);
+    expect(repo.summary("U1").repaid).toBe(2);
   });
 });
 

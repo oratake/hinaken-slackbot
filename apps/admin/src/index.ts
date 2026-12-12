@@ -141,7 +141,7 @@ app.get("/api/dashboard", async (c) => {
   // 期間の始まりは、日本時間で (DASHBOARD_DAYS - 1) 日前の 0 時
   const since = jstStartOfDay(jstDate(new Date(now.getTime() - (DASHBOARD_DAYS - 1) * DAY_MS)));
   const profiles = await resolveProfiles(config.slackBotToken);
-  const debt = debtRepo.totals();
+  const debt = debtRepo.summary();
   return c.json({
     kpi: {
       ...playStatsRepo.kpi(new Date(now.getTime() - 7 * DAY_MS)),

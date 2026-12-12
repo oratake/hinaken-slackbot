@@ -31,31 +31,23 @@ export interface DebtSummary {
 export class DebtRepository {
   constructor(private db: DrizzleDB) {}
 
-  /** 貸付の合計。 */
-  borrowed(userId: string): number {
-    const row = this.db.get<{ total: number }>(sql`
-      SELECT COALESCE(SUM(delta), 0) AS total FROM ${PLAYS} AS p WHERE outcome = 'grant' AND user_id = ${userId}
-    `);
-    return row?.total ?? 0;
-  }
-
-  /** 返済の合計。 */
-  repaid(userId: string): number {
-    const row = this.db.get<{ total: number }>(sql`
-      SELECT COALESCE(SUM(amount), 0) AS total FROM debt_repayments WHERE user_id = ${userId}
-    `);
-    return row?.total ?? 0;
+  /** 借入・返済の合計と残りの借金。userId を省くと全員分(ダッシュボード用)。 */
+  summary(userId?: string): DebtSummary {
+    const byUser = userId === undefined ? sql`` : sql`AND user_id = ${userId}`;
+    const borrowed =
+      this.db.get<{ total: number }>(sql`
+        SELECT COALESCE(SUM(delta), 0) AS total FROM ${PLAYS} AS p WHERE outcome = 'grant' ${byUser}
+      `)?.total ?? 0;
+    const repaid =
+      this.db.get<{ total: number }>(sql`
+        SELECT COALESCE(SUM(amount), 0) AS total FROM debt_repayments WHERE 1 = 1 ${byUser}
+      `)?.total ?? 0;
+    return { borrowed, repaid, outstanding: borrowed - repaid };
   }
 
   /** 残りの借金。 */
   outstanding(userId: string): number {
     return this.summary(userId).outstanding;
-  }
-
-  summary(userId: string): DebtSummary {
-    const borrowed = this.borrowed(userId);
-    const repaid = this.repaid(userId);
-    return { borrowed, repaid, outstanding: borrowed - repaid };
   }
 
   /** 返済を 1 行記録する。 */
@@ -75,16 +67,5 @@ export class DebtRepository {
       .where(eq(debtRepayments.user_id, userId))
       .orderBy(asc(debtRepayments.created_at), asc(debtRepayments.id))
       .all();
-  }
-
-  /** 全体の借入・返済の合計と、残りの借金の合計(ダッシュボード用)。 */
-  totals(): DebtSummary {
-    const borrowed =
-      this.db.get<{ total: number }>(sql`
-        SELECT COALESCE(SUM(delta), 0) AS total FROM ${PLAYS} AS p WHERE outcome = 'grant'
-      `)?.total ?? 0;
-    const repaid =
-      this.db.get<{ total: number }>(sql`SELECT COALESCE(SUM(amount), 0) AS total FROM debt_repayments`)?.total ?? 0;
-    return { borrowed, repaid, outstanding: borrowed - repaid };
   }
 }

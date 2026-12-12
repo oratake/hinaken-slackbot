@@ -34,7 +34,7 @@ import { blackjackMethod, handleBlackjackAction, toState } from "../methods/blac
 import { ACTION_PREFIX, encodeButtonValue } from "../methods/blackjack/view.js";
 import { chinchiroMethod } from "../methods/chinchiro.js";
 import { chohanMethod } from "../methods/chohan.js";
-import { repayMethod } from "../methods/repay.js";
+import { MIN_BALANCE_AFTER, repayMethod } from "../methods/repay.js";
 
 const DAYS = 60;
 const DEMO_CHANNEL_ID = `${DEMO_CHANNEL_PREFIX}001`;
@@ -142,6 +142,7 @@ async function playBlackjack(db: DrizzleDB, user: DemoUser): Promise<void> {
 async function maybeRepay(db: DrizzleDB, user: DemoUser, ctx: MethodContext): Promise<void> {
   const style = REPAYERS[user.id];
   if (!style) return;
+  if (style === "partial" && Math.random() >= PARTIAL_REPAY_RATE) return;
   const debt = new DebtRepository(db).outstanding(user.id);
   if (debt < 1) return;
   const balance = new UserBalanceRepository(db).get(user.id);
@@ -149,8 +150,8 @@ async function maybeRepay(db: DrizzleDB, user: DemoUser, ctx: MethodContext): Pr
     if (balance - debt < FULL_REPAY_CUSHION) return;
     await repayMethod.execute(`返済: $${debt}`, ctx);
   } else {
-    // 返済後も $1 は手元に残す
-    if (balance < 2 || Math.random() >= PARTIAL_REPAY_RATE) return;
+    // 返済後も MIN_BALANCE_AFTER は手元に残す
+    if (balance <= MIN_BALANCE_AFTER) return;
     await repayMethod.execute("返済: $1", ctx);
   }
 }
