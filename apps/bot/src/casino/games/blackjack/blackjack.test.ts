@@ -1,13 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "@slackbot/db";
 import { UserBalanceRepository, BlackjackGameRepository, DEFAULT_BALANCE } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { WebClient } from "@slack/web-api";
 import type { MethodContext } from "../../../method.js";
+import { setupTestDb, type TestDb } from "../../../testing/db.js";
 import type { Card, Rank } from "./engine.js";
 
 const shoeQueue: Card[][] = [];
@@ -25,16 +21,6 @@ vi.mock("./engine.js", async (importOriginal) => {
 });
 
 const { blackjackMethod, handleBlackjackAction } = await import("./index.js");
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../../../../packages/db/src/migrations");
-
-function setupDb() {
-  const sqlite = new Database(":memory:");
-  for (const file of fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort()) {
-    sqlite.exec(fs.readFileSync(path.join(MIGRATIONS, file), "utf8"));
-  }
-  return { db: drizzle(sqlite, { schema }), sqlite };
-}
 
 /** 配る順(プレイヤー, ディーラー, プレイヤー, ディーラー, 以降の引き)に並べた山札。残りは 2 で埋める。 */
 function prepareShoe(...ranks: Rank[]) {
@@ -82,7 +68,7 @@ function lastText(fn: ReturnType<typeof vi.fn>): string {
 
 describe("blackjackMethod", () => {
   let db: DrizzleDB;
-  let sqlite: Database.Database;
+  let sqlite: TestDb["sqlite"];
   let client: FakeClient;
   let balances: UserBalanceRepository;
   let games: BlackjackGameRepository;
@@ -101,7 +87,7 @@ describe("blackjackMethod", () => {
   }
 
   beforeEach(() => {
-    ({ db, sqlite } = setupDb());
+    ({ db, sqlite } = setupTestDb());
     client = makeClient();
     balances = new UserBalanceRepository(db);
     games = new BlackjackGameRepository(db);

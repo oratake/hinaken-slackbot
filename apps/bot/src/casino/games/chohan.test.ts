@@ -1,36 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "@slackbot/db";
-import { UserBalanceRepository, BetHistoryRepository, DEFAULT_BALANCE } from "@slackbot/db";
+import { UserBalanceRepository, BetHistoryRepository, BlackjackGameRepository, DEFAULT_BALANCE } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { MethodContext } from "../../method.js";
 import { chohanMethod } from "./chohan.js";
-
-function setupDb() {
-  const sqlite = new Database(":memory:");
-  const db = drizzle(sqlite, { schema });
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS user_balances (
-      user_id TEXT PRIMARY KEY,
-      balance INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS bet_history (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id TEXT NOT NULL,
-      channel_id TEXT NOT NULL,
-      bet INTEGER NOT NULL,
-      pick TEXT NOT NULL,
-      die1 INTEGER NOT NULL,
-      die2 INTEGER NOT NULL,
-      sum INTEGER NOT NULL,
-      outcome TEXT NOT NULL,
-      balance_after INTEGER NOT NULL,
-      created_at TEXT NOT NULL
-    );
-  `);
-  return { db, sqlite };
-}
+import { setupTestDb, type TestDb } from "../../testing/db.js";
 
 /** Math.random を制御してダイス目を決定的にする(die = floor(r*6)+1)。 */
 function mockDice(...values: number[]) {
@@ -52,12 +25,12 @@ function makeCtx(db: DrizzleDB, postMessage: ReturnType<typeof vi.fn>): MethodCo
 }
 
 describe("chohanMethod", () => {
-  let db: ReturnType<typeof drizzle<typeof schema>>;
-  let sqlite: Database.Database;
+  let db: DrizzleDB;
+  let sqlite: TestDb["sqlite"];
   let postMessage: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    ({ db, sqlite } = setupDb());
+    ({ db, sqlite } = setupTestDb());
     postMessage = vi.fn();
   });
 
@@ -148,6 +121,22 @@ describe("chohanMethod", () => {
       expect(history[0].bet).toBe(0);
       expect(history[1].outcome).toBe("lose");
       expect(history[1].balance_after).toBe(0);
+    });
+
+    it("does not grant while a blackjack table still holds a stake (#21)", async () => {
+      mockDice(1, 1); // sum 2 (even) → pick 半 loses all-in
+      new UserBalanceRepository(db).set("U123", 10);
+      new BlackjackGameRepository(db).create({
+        user_id: "U123",
+        channel_id: "C123",
+        total_bet: 5,
+        table: { shoe: [], dealer: [], hands: [], activeHand: 0 },
+      });
+      await chohanMethod.execute("丁半: 半 $10", makeCtx(db, postMessage));
+
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      expect(new UserBalanceRepository(db).get("U123")).toBe(0);
+      expect(new BetHistoryRepository(db).listByUser("U123").map((h) => h.outcome)).toEqual(["lose"]);
     });
 
     it("does not grant when balance stays above zero", async () => {

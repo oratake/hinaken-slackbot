@@ -1,23 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "@slackbot/db";
 import { BlackjackGameRepository, DebtRepository, UserBalanceRepository, chinchiroHistory } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { MethodContext } from "../method.js";
+import { setupTestDb, type TestDb } from "../testing/db.js";
 import { repayMethod } from "./repay.js";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../../packages/db/src/migrations");
-
-function setupDb() {
-  const sqlite = new Database(":memory:");
-  for (const file of fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort()) {
-    sqlite.exec(fs.readFileSync(path.join(MIGRATIONS, file), "utf8"));
-  }
-  return { db: drizzle(sqlite, { schema }), sqlite };
-}
 
 function makeCtx(db: DrizzleDB): MethodContext {
   return {
@@ -50,12 +36,12 @@ function borrow(db: DrizzleDB, n: number) {
 
 describe("repayMethod", () => {
   let db: DrizzleDB;
-  let sqlite: Database.Database;
+  let sqlite: TestDb["sqlite"];
   let balances: UserBalanceRepository;
   let debts: DebtRepository;
 
   beforeEach(() => {
-    ({ db, sqlite } = setupDb());
+    ({ db, sqlite } = setupTestDb());
     balances = new UserBalanceRepository(db);
     debts = new DebtRepository(db);
   });
