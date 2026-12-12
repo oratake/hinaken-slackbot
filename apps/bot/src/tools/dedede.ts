@@ -1,4 +1,4 @@
-import type { BotMethod, MethodContext, MethodResult } from "./base.js";
+import type { BotMethod, MethodContext, MethodResult } from "../method.js";
 
 const DAI_CHARS = ["ダ", "ヂ", "ヅ", "デ", "ド"];
 const WIN = "デデデ";
@@ -19,6 +19,7 @@ const DEDEDE_NAME = "一般社団法人プププランド富くじ協会";
 
 export const dededeMethod: BotMethod = {
   id: "dedede",
+  category: "tool",
   label: "デデデN連ガチャ",
   usage: [{ command: "デデデ3連", description: "デデデガチャを N 回まわす" }],
   match(text: string): boolean {

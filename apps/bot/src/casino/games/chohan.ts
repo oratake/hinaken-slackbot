@@ -1,5 +1,6 @@
 import { UserBalanceRepository, BetHistoryRepository } from "@slackbot/db";
-import type { BotMethod, MethodContext, MethodResult } from "./base.js";
+import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
+import { fmt, GRANT_AMOUNT, needsGrant, postGrant } from "../bank.js";
 
 const BET_RE = /^丁半[:：]\s*(半|丁)\s*\$\s*(\d+)\s*$/;
 const BALANCE_RE = /^丁半[:：]\s*軍資金\s*$/;
@@ -8,19 +9,8 @@ const BALANCE_RE = /^丁半[:：]\s*軍資金\s*$/;
 const FED_USERNAME = "公益財団法人 丁半競技連盟";
 const FED_ICON_EMOJI = ":atarime:";
 
-/** 軍資金が $0 になったユーザーへの救済貸付を行う団体(貸付メッセージの差出人)。 */
-const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
-const TEIAI_ICON_EMOJI = ":teiai_group:";
-
-/** 救済貸付額($0 になったユーザーに $1 が下賜される)。 */
-const GRANT_AMOUNT = 1;
-
 function rollDie(): number {
   return Math.floor(Math.random() * 6) + 1;
-}
-
-function fmt(n: number): string {
-  return `$${n.toLocaleString("en-US")}`;
 }
 
 function dieEmoji(n: number): string {
@@ -48,6 +38,7 @@ type Settlement =
 
 export const chohanMethod: BotMethod = {
   id: "chohan",
+  category: "casino",
   label: "丁半博打",
   usage: [
     { command: "丁半: 丁 $100", description: "丁か半に賭ける" },
@@ -108,7 +99,7 @@ export const chohanMethod: BotMethod = {
 
       let finalBalance = balanceAfterBet;
       let granted = false;
-      if (balanceAfterBet === 0) {
+      if (needsGrant(balanceAfterBet)) {
         // 救済措置: 帝愛ファイナンス株式会社から $1 の貸付。
         finalBalance = balanceAfterBet + GRANT_AMOUNT;
         granted = true;
@@ -160,13 +151,6 @@ export const chohanMethod: BotMethod = {
       icon_emoji: FED_ICON_EMOJI,
     } as never);
 
-    if (settlement.granted) {
-      await ctx.client.chat.postMessage({
-        channel: channelId,
-        text: `${TEIAI_USERNAME} から軍資金の貸付がされました。 金:${fmt(GRANT_AMOUNT)}`,
-        username: TEIAI_USERNAME,
-        icon_emoji: TEIAI_ICON_EMOJI,
-      } as never);
-    }
+    if (settlement.granted) await postGrant(ctx.client, channelId);
   },
 };

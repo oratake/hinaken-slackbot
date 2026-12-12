@@ -3,14 +3,15 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
-import type { BotMethod, MethodContext } from "./base.js";
+import type { BotMethod, MethodContext } from "../method.js";
 import { createHelpMethod, formatCommandList } from "./help.js";
-import { methods } from "./index.js";
+import { methods } from "../registry.js";
 
 const ADMIN_URL = "https://hinaken-slackbot-admin.oratake.uk/";
 
 const fooMethod: BotMethod = {
   id: "foo",
+  category: "tool",
   label: "Foo",
   usage: [{ command: "foo", description: "Foo をする" }],
   match: () => false,
@@ -18,6 +19,7 @@ const fooMethod: BotMethod = {
 };
 const barMethod: BotMethod = {
   id: "bar",
+  category: "tool",
   label: "Bar",
   usage: [{ command: "bar", description: "Bar をする" }],
   match: () => false,

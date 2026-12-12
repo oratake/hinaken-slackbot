@@ -1,25 +1,15 @@
 import { DebtRepository, UserBalanceRepository } from "@slackbot/db";
-import type { BotMethod, MethodContext, MethodResult } from "./base.js";
+import type { BotMethod, MethodContext, MethodResult } from "../method.js";
+import { fmt, teiaiReply as reply } from "./bank.js";
 
 const REPAY_RE = /^返済[:：]\s*\$\s*(\d+)\s*$/;
-
-/** 貸付と同じ名義で返済を受け付ける。 */
-const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
-const TEIAI_ICON_EMOJI = ":teiai_group:";
 
 /** 返済後も手元に残す軍資金。$0 では賭けられず、貸付も勝負の後にしか出ないため。 */
 export const MIN_BALANCE_AFTER = 1;
 
-function fmt(n: number): string {
-  return `$${n.toLocaleString("en-US")}`;
-}
-
-function reply(text: string): MethodResult {
-  return { text, username: TEIAI_USERNAME, iconEmoji: TEIAI_ICON_EMOJI };
-}
-
 export const repayMethod: BotMethod = {
   id: "repay",
+  category: "casino",
   label: "返済",
   usage: [{ command: "返済: $10", description: "帝愛ファイナンスに借金を返す" }],
 

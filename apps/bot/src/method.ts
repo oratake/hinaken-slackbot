@@ -35,8 +35,12 @@ export interface MethodUsage {
   description: string;
 }
 
+/** 賭場(軍資金を使うもの)か、それ以外の道具か。コマンド一覧や管理画面での分類に使う。 */
+export type MethodCategory = "casino" | "tool";
+
 export interface BotMethod {
   id: string;
+  category: MethodCategory;
   label: string;
   /** Shown by 「コマンド一覧」. Omit to keep the method out of the list. */
   usage?: MethodUsage[];

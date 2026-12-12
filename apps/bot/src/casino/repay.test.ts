@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "@slackbot/db";
 import { BlackjackGameRepository, DebtRepository, UserBalanceRepository, chinchiroHistory } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
-import type { MethodContext } from "./base.js";
+import type { MethodContext } from "../method.js";
 import { repayMethod } from "./repay.js";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../../../packages/db/src/migrations");

@@ -1,7 +1,7 @@
 import type { WebClient } from "@slack/web-api";
 import type { DrizzleDB } from "@slackbot/db";
 import { ChannelRepository, MethodRepository, EventRepository } from "@slackbot/db";
-import type { BotMethod, MethodContext } from "./methods/base.js";
+import type { BotMethod, MethodContext } from "../method.js";
 
 export interface DispatcherDeps {
   db: DrizzleDB;

@@ -1,5 +1,5 @@
 import { MethodRepository } from "@slackbot/db";
-import type { BotMethod, MethodContext, MethodResult } from "./base.js";
+import type { BotMethod, MethodContext, MethodResult } from "../method.js";
 
 const ADMIN_URL = "https://hinaken-slackbot-admin.oratake.uk/";
 
@@ -19,6 +19,7 @@ export function formatCommandList(methods: BotMethod[]): string {
 export function createHelpMethod(getMethods: () => BotMethod[]): BotMethod {
   const helpMethod: BotMethod = {
     id: "help",
+    category: "tool",
     label: "ヘルプ",
     usage: [
       { command: "コマンド一覧", description: "この一覧を出す" },

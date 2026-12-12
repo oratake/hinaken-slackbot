@@ -1,5 +1,6 @@
 import type { Action, Card, GameState, HandOutcome, HandResult, PlayerHand } from "./engine.js";
 import { handValue, isBlackjack } from "./engine.js";
+import { fmt } from "../../bank.js";
 
 /** ボタンの action_id の接頭辞。Bolt の `app.action` はこれで振り分ける。 */
 export const ACTION_PREFIX = "blackjack:";
@@ -20,10 +21,6 @@ const OUTCOME_LABEL: Record<HandOutcome, string> = {
   push: "引き分け",
   lose: "負け",
 };
-
-export function fmt(n: number): string {
-  return `$${n.toLocaleString("en-US")}`;
-}
 
 function signed(n: number): string {
   return n >= 0 ? `+${fmt(n)}` : `-${fmt(-n)}`;

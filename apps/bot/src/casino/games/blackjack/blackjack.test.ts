@@ -7,7 +7,7 @@ import * as schema from "@slackbot/db";
 import { UserBalanceRepository, BlackjackGameRepository, DEFAULT_BALANCE } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { WebClient } from "@slack/web-api";
-import type { MethodContext } from "../base.js";
+import type { MethodContext } from "../../../method.js";
 import type { Card, Rank } from "./engine.js";
 
 const shoeQueue: Card[][] = [];
@@ -26,7 +26,7 @@ vi.mock("./engine.js", async (importOriginal) => {
 
 const { blackjackMethod, handleBlackjackAction } = await import("./index.js");
 
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../../../packages/db/src/migrations");
+const MIGRATIONS = path.resolve(import.meta.dirname, "../../../../../../packages/db/src/migrations");
 
 function setupDb() {
   const sqlite = new Database(":memory:");
