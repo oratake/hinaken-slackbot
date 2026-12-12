@@ -1,7 +1,7 @@
 import { UserBalanceRepository, ChinchiroHistoryRepository } from "@slackbot/db";
 import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
-import { CHINCHIRO_MAX_THROWS, CHINCHIRO_MULTIPLIERS } from "@slackbot/shared";
-import { fmt, GRANT_AMOUNT, needsGrant, pendingStake, postGrant } from "../bank.js";
+import { CHINCHIRO_MAX_THROWS, CHINCHIRO_MULTIPLIERS, GRANT_AMOUNT } from "@slackbot/shared";
+import { fmt, needsGrant, pendingStake, postGrant } from "../bank.js";
 
 const BET_RE = /^チンチロ(?:リン)?[:：]\s*\$\s*(\d+)\s*$/;
 

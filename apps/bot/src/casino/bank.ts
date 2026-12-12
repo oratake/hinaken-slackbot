@@ -12,9 +12,6 @@ import type { MethodResult } from "../method.js";
 const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
 const TEIAI_ICON_EMOJI = ":teiai_group:";
 
-/** 救済貸付額($0 になったユーザーに貸し付ける額。値は shared のルール定数)。各ゲームはここから import する。 */
-export { GRANT_AMOUNT };
-
 /** 金額の表示(例: $1,234)。 */
 export function fmt(n: number): string {
   return `$${n.toLocaleString("en-US")}`;

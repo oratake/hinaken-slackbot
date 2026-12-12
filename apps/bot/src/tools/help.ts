@@ -12,7 +12,7 @@ import type { BotMethod, MethodContext, MethodResult } from "../method.js";
 const DOCS_URL = "https://hinaken-slackbot-admin.oratake.uk/docs";
 const DOCS_REPLY = `遊び方(コマンドと賭場のルール): ${DOCS_URL}`;
 
-const ADMIN_URL_RE = /helpくれ|ヘルプくれ/i;
+const DOCS_RE = /helpくれ|ヘルプくれ/i;
 const COMMAND_LIST_RE = /^コマンド一覧$/;
 
 /** 「コマンド一覧」の返答を組み立てる。カテゴリごとに見出しを付け、`hidden` の行は出さない。 */
@@ -32,7 +32,7 @@ export function createHelpMethod(catalog: readonly CommandEntry[] = COMMAND_CATA
   return {
     id: "help",
     match(text: string): boolean {
-      return ADMIN_URL_RE.test(text) || COMMAND_LIST_RE.test(text.trim());
+      return DOCS_RE.test(text) || COMMAND_LIST_RE.test(text.trim());
     },
     async execute(text: string, ctx: MethodContext): Promise<MethodResult> {
       if (!COMMAND_LIST_RE.test(text.trim())) return { text: DOCS_REPLY };

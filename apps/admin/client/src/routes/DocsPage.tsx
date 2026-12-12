@@ -15,7 +15,7 @@ import {
   visibleUsages,
 } from "@slackbot/shared";
 import { PageHeader, Section } from "../components/ui/Display.js";
-import { formatBalance } from "../lib/format.js";
+import { formatBalance, handLabel } from "../lib/format.js";
 
 /**
  * 遊び方(公開ドキュメント)。ログインなしでも開けるので、ユーザーのデータは一切出さない。
@@ -115,12 +115,12 @@ function ChohanSection() {
 
 /** チンチロリンの役。上ほど強い */
 const CHINCHIRO_HANDS: { name: string; dice: string; effect: string }[] = [
-  { name: "ピンゾロ", dice: "1・1・1", effect: `勝てば ${CHINCHIRO_MULTIPLIERS.pinzoro} 倍` },
-  { name: "ゾロ目", dice: "2・2・2 〜 6・6・6(数の大きい方が強い)", effect: `勝てば ${CHINCHIRO_MULTIPLIERS.zorome} 倍` },
-  { name: "シゴロ", dice: "4・5・6", effect: `勝てば ${CHINCHIRO_MULTIPLIERS.shigoro} 倍` },
-  { name: "目", dice: "2 つが同じ数のとき、残り 1 つの数(1 〜 6)", effect: "等倍" },
-  { name: "目なし", dice: "上のどれでもない", effect: "負け" },
-  { name: "ヒフミ", dice: "1・2・3", effect: `負けて ${CHINCHIRO_MULTIPLIERS.hifumi} 倍払い` },
+  { name: handLabel("pinzoro"), dice: "1・1・1", effect: `勝てば ${CHINCHIRO_MULTIPLIERS.pinzoro} 倍` },
+  { name: handLabel("zorome"), dice: "2・2・2 〜 6・6・6(数の大きい方が強い)", effect: `勝てば ${CHINCHIRO_MULTIPLIERS.zorome} 倍` },
+  { name: handLabel("shigoro"), dice: "4・5・6", effect: `勝てば ${CHINCHIRO_MULTIPLIERS.shigoro} 倍` },
+  { name: handLabel("me"), dice: "2 つが同じ数のとき、残り 1 つの数(1 〜 6)", effect: "等倍" },
+  { name: handLabel("menashi"), dice: "上のどれでもない", effect: "負け" },
+  { name: handLabel("hifumi"), dice: "1・2・3", effect: `負けて ${CHINCHIRO_MULTIPLIERS.hifumi} 倍払い` },
 ];
 
 function ChinchiroSection() {

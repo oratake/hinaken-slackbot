@@ -16,7 +16,7 @@ const HAND_LABELS: Record<string, string> = {
   hifumi: "ヒフミ",
 };
 
-function handLabel(kind: string | null): string {
+export function handLabel(kind: string | null): string {
   return (kind && HAND_LABELS[kind]) || "—";
 }
 

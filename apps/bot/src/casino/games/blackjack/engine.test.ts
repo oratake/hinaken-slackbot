@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { BLACKJACK_DECKS as DECKS, BLACKJACK_MAX_HANDS as MAX_HANDS } from "@slackbot/shared";
 import {
-  DECKS, MAX_HANDS, createShoe, rankValue, handValue, isBlackjack,
+  createShoe, rankValue, handValue, isBlackjack,
   startGame, legalActions, applyAction, settle,
 } from "./engine.js";
 import type { Action, Card, GameState, Rank, Rng } from "./engine.js";

@@ -9,12 +9,10 @@ export type Suit = "S" | "H" | "D" | "C";
 export type Rank = "A" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "J" | "Q" | "K";
 export interface Card { rank: Rank; suit: Suit }
 export type Rng = () => number;
-export const DECKS = BLACKJACK_DECKS;
-export const MAX_HANDS = BLACKJACK_MAX_HANDS;
 export const SUITS: readonly Suit[] = ["S", "H", "D", "C"];
 export const RANKS: readonly Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
-export function createShoe(rng: Rng, decks = DECKS): Card[] {
+export function createShoe(rng: Rng, decks = BLACKJACK_DECKS): Card[] {
   if (!Number.isInteger(decks) || decks < 0) throw new Error("Invalid deck count");
   const shoe: Card[] = [];
   for (let deck = 0; deck < decks; deck++) {
@@ -112,7 +110,7 @@ export function legalActions(state: GameState, availableBalance: number): Action
   const actions: Action[] = ["hit", "stand"];
   if (hand.cards.length === 2 && !hand.splitAces && availableBalance >= hand.bet) {
     actions.push("double");
-    if (state.hands.length < MAX_HANDS
+    if (state.hands.length < BLACKJACK_MAX_HANDS
       && rankValue(hand.cards[0].rank) === rankValue(hand.cards[1].rank)) {
       actions.push("split");
     }
