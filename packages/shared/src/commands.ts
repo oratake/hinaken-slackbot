@@ -7,7 +7,10 @@
 /** 賭場(軍資金を使うもの)・道具・ボット自身の案内。 */
 export type CommandCategory = "casino" | "tool" | "system";
 
-/** 「コマンド一覧」の見出しに使うカテゴリ名。並び順もこの順。 */
+/** 「コマンド一覧」やドキュメントでカテゴリを並べる順。 */
+export const CATEGORY_ORDER: readonly CommandCategory[] = ["casino", "tool", "system"];
+
+/** 「コマンド一覧」の見出しに使うカテゴリ名。 */
 export const CATEGORY_LABELS: Record<CommandCategory, string> = {
   casino: "賭場",
   tool: "ツール",
@@ -97,8 +100,3 @@ export const COMMAND_CATALOG = [
 export type MethodId = (typeof COMMAND_CATALOG)[number]["id"];
 
 export const METHOD_IDS: MethodId[] = COMMAND_CATALOG.map((c) => c.id);
-
-export const METHOD_LABELS = Object.fromEntries(COMMAND_CATALOG.map((c) => [c.id, c.label])) as Record<
-  MethodId,
-  string
->;

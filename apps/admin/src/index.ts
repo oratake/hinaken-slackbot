@@ -20,7 +20,7 @@ import {
   summarizeUser,
   type Play,
 } from "@slackbot/db";
-import { COMMAND_CATALOG, METHOD_IDS } from "@slackbot/shared";
+import { COMMAND_CATALOG, METHOD_IDS, type MethodId } from "@slackbot/shared";
 import * as v from "valibot";
 import { config, validateConfig } from "./config.js";
 import { registerAuthRoutes, sessionAuth } from "./auth.js";
@@ -102,7 +102,7 @@ const setMethodEnabledSchema = v.object({
 });
 
 app.put("/api/methods/:method_id/enabled", async (c) => {
-  const methodId = c.req.param("method_id") as (typeof METHOD_IDS)[number];
+  const methodId = c.req.param("method_id") as MethodId;
   if (!METHOD_IDS.includes(methodId)) {
     return c.json({ error: "unknown method" }, 400);
   }

@@ -1,5 +1,5 @@
 import { MethodRepository } from "@slackbot/db";
-import { CATEGORY_LABELS, COMMAND_CATALOG, type CommandCategory, type CommandEntry } from "@slackbot/shared";
+import { CATEGORY_LABELS, CATEGORY_ORDER, COMMAND_CATALOG, type CommandEntry } from "@slackbot/shared";
 import type { BotMethod, MethodContext, MethodResult } from "../method.js";
 
 const ADMIN_URL = "https://hinaken-slackbot-admin.oratake.uk/";
@@ -9,7 +9,7 @@ const COMMAND_LIST_RE = /^コマンド一覧$/;
 
 /** 「コマンド一覧」の返答を組み立てる。カテゴリごとに見出しを付け、`hidden` の行は出さない。 */
 export function formatCommandList(entries: readonly CommandEntry[]): string {
-  const sections = (Object.keys(CATEGORY_LABELS) as CommandCategory[]).flatMap((category) => {
+  const sections = CATEGORY_ORDER.flatMap((category) => {
     const lines = entries
       .filter((e) => e.category === category)
       .flatMap((e) => e.usage.filter((u) => !u.hidden).map((u) => `• \`${u.command}\` … ${u.description}`));

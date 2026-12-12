@@ -86,8 +86,8 @@ describe("helpMethod", () => {
 });
 
 describe("registered methods", () => {
-  it("match the command catalog one to one", () => {
-    expect(methods.map((m) => m.id).sort()).toEqual([...METHOD_IDS].sort());
+  it("are registered under their own catalog id", () => {
+    expect(methods.map((m) => m.id)).toEqual(METHOD_IDS);
   });
 
   it("each catalog entry has at least one listed usage line", () => {
