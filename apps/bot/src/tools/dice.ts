@@ -1,4 +1,4 @@
-import type { BotMethod, MethodContext, MethodResult } from "./base.js";
+import type { BotMethod, MethodContext, MethodResult } from "../method.js";
 
 const DICE_RE = /^([1-9]\d*)D([1-9]\d*)$/i;
 
@@ -8,6 +8,7 @@ const DICE_USERNAME = "45組";
 
 export const diceMethod: BotMethod = {
   id: "dice",
+  category: "tool",
   label: "TRPGダイス",
   usage: [{ command: "2D6", description: "M 面ダイスを N 個振る(NDM)" }],
   match(text: string): boolean {

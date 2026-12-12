@@ -8,7 +8,8 @@ import {
   type StoredCard,
   type StoredHand,
 } from "@slackbot/db";
-import type { BotMethod, MethodContext, MethodResult } from "../base.js";
+import type { BotMethod, MethodContext, MethodResult } from "../../../method.js";
+import { fmt, GRANT_AMOUNT, needsGrant, postGrant } from "../../bank.js";
 import {
   applyAction,
   createShoe,
@@ -23,7 +24,7 @@ import {
   type HandStatus,
   type PlayerHand,
 } from "./engine.js";
-import { ACTION_PREFIX, decodeButtonValue, fmt, renderTable, type TableView } from "./view.js";
+import { ACTION_PREFIX, decodeButtonValue, renderTable, type TableView } from "./view.js";
 
 const BET_RE = /^(?:ブラックジャック|BJ)[:：]\s*\$\s*(\d+)\s*$/i;
 const BALANCE_RE = /^(?:ブラックジャック|BJ)[:：]\s*軍資金\s*$/i;
@@ -31,11 +32,6 @@ const BALANCE_RE = /^(?:ブラックジャック|BJ)[:：]\s*軍資金\s*$/i;
 /** 卓を開く胴元(通常返信の差出人)。 */
 const HOUSE_USERNAME = "地下カジノ";
 const HOUSE_ICON_EMOJI = ":black_joker:";
-
-/** 軍資金が $0 になったユーザーへの救済貸付を行う団体(丁半・チンチロと共通)。 */
-const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
-const TEIAI_ICON_EMOJI = ":teiai_group:";
-const GRANT_AMOUNT = 1;
 
 const ACTIONS: readonly Action[] = ["hit", "stand", "double", "split"];
 const HAND_STATUSES: readonly HandStatus[] = ["playing", "stood", "bust", "blackjack"];
@@ -96,7 +92,7 @@ function finishGame(
 ): Finished {
   const { results, totalBet, totalPayout } = settle(state);
   const balanceAfter = balanceBeforePayout + totalPayout;
-  const granted = balanceAfter === 0;
+  const granted = needsGrant(balanceAfter);
   new BlackjackGameRepository(db).update(row.id, {
     table: toTable(state),
     total_bet: totalBet,
@@ -117,15 +113,6 @@ function finishGame(
   };
 }
 
-async function postGrant(client: WebClient, channel: string): Promise<void> {
-  await client.chat.postMessage({
-    channel,
-    text: `${TEIAI_USERNAME} から軍資金の貸付がされました。 金:${fmt(GRANT_AMOUNT)}`,
-    username: TEIAI_USERNAME,
-    icon_emoji: TEIAI_ICON_EMOJI,
-  } as never);
-}
-
 function houseReply(text: string): MethodResult {
   return { text, username: HOUSE_USERNAME, iconEmoji: HOUSE_ICON_EMOJI };
 }
@@ -139,6 +126,7 @@ type StartResult =
 
 export const blackjackMethod: BotMethod = {
   id: "blackjack",
+  category: "casino",
   label: "ブラックジャック",
   usage: [
     { command: "BJ: $100", description: "ディーラーとブラックジャックで勝負する" },

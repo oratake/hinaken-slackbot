@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "@slackbot/db";
 import { UserBalanceRepository, ChinchiroHistoryRepository, DEFAULT_BALANCE } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
-import type { MethodContext } from "./base.js";
+import type { MethodContext } from "../../method.js";
 import { chinchiroMethod, evaluateHand } from "./chinchiro.js";
 
 function setupDb() {

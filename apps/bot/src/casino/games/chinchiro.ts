@@ -1,5 +1,6 @@
 import { UserBalanceRepository, ChinchiroHistoryRepository } from "@slackbot/db";
-import type { BotMethod, MethodContext, MethodResult } from "./base.js";
+import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
+import { fmt, GRANT_AMOUNT, needsGrant, postGrant } from "../bank.js";
 
 const BET_RE = /^チンチロ(?:リン)?[:：]\s*\$\s*(\d+)\s*$/;
 const BALANCE_RE = /^チンチロ(?:リン)?[:：]\s*軍資金\s*$/;
@@ -7,13 +8,6 @@ const BALANCE_RE = /^チンチロ(?:リン)?[:：]\s*軍資金\s*$/;
 /** 勝負の結果を配信する胴元(通常返信の差出人)。 */
 const HOUSE_USERNAME = "地下チンチロ会場";
 const HOUSE_ICON_EMOJI = ":game_die:";
-
-/** 軍資金が $0 になったユーザーへの救済貸付を行う団体(丁半と共通)。 */
-const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
-const TEIAI_ICON_EMOJI = ":teiai_group:";
-
-/** 救済貸付額($0 になったユーザーに $1 が下賜される)。 */
-const GRANT_AMOUNT = 1;
 
 /** 役が出るまで振り直せる回数。 */
 const MAX_THROWS = 3;
@@ -33,10 +27,6 @@ function rollDie(): number {
 
 function rollThree(): number[] {
   return [rollDie(), rollDie(), rollDie()];
-}
-
-function fmt(n: number): string {
-  return `$${n.toLocaleString("en-US")}`;
 }
 
 function diceEmoji(dice: number[]): string {
@@ -142,6 +132,7 @@ function judge(dealer: Hand, player: Hand): { outcome: "win" | "lose" | "draw"; 
 
 export const chinchiroMethod: BotMethod = {
   id: "chinchiro",
+  category: "casino",
   label: "チンチロリン",
   usage: [
     { command: "チンチロ: $100", description: "親とチンチロリンで勝負する" },
@@ -224,7 +215,7 @@ export const chinchiroMethod: BotMethod = {
 
       let finalBalance = balanceAfterBet;
       let granted = false;
-      if (balanceAfterBet === 0) {
+      if (needsGrant(balanceAfterBet)) {
         finalBalance = GRANT_AMOUNT;
         granted = true;
         historyRepo.record({
@@ -284,13 +275,6 @@ export const chinchiroMethod: BotMethod = {
       icon_emoji: HOUSE_ICON_EMOJI,
     } as never);
 
-    if (settlement.granted) {
-      await ctx.client.chat.postMessage({
-        channel: channelId,
-        text: `${TEIAI_USERNAME} から軍資金の貸付がされました。 金:${fmt(GRANT_AMOUNT)}`,
-        username: TEIAI_USERNAME,
-        icon_emoji: TEIAI_ICON_EMOJI,
-      } as never);
-    }
+    if (settlement.granted) await postGrant(ctx.client, channelId);
   },
 };

@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "@slackbot/db";
 import { ChannelRepository, MethodRepository, EventRepository } from "@slackbot/db";
-import { methods } from "./methods/index.js";
+import { methods } from "../registry.js";
 import { createDispatcher } from "./dispatcher.js";
 
 function setupDb() {

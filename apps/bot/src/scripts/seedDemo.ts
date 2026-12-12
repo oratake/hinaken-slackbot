@@ -28,13 +28,13 @@ import {
 import { DEMO_CHANNEL_PREFIX, DEMO_USERS, DEMO_USER_PREFIX, type DemoUser } from "@slackbot/shared";
 import { sql } from "drizzle-orm";
 import { config } from "../config.js";
-import type { MethodContext } from "../methods/base.js";
-import { handValue, legalActions } from "../methods/blackjack/engine.js";
-import { blackjackMethod, handleBlackjackAction, toState } from "../methods/blackjack/index.js";
-import { ACTION_PREFIX, encodeButtonValue } from "../methods/blackjack/view.js";
-import { chinchiroMethod } from "../methods/chinchiro.js";
-import { chohanMethod } from "../methods/chohan.js";
-import { MIN_BALANCE_AFTER, repayMethod } from "../methods/repay.js";
+import type { MethodContext } from "../method.js";
+import { handValue, legalActions } from "../casino/games/blackjack/engine.js";
+import { blackjackMethod, handleBlackjackAction, toState } from "../casino/games/blackjack/index.js";
+import { ACTION_PREFIX, encodeButtonValue } from "../casino/games/blackjack/view.js";
+import { chinchiroMethod } from "../casino/games/chinchiro.js";
+import { chohanMethod } from "../casino/games/chohan.js";
+import { MIN_BALANCE_AFTER, repayMethod } from "../casino/repay.js";
 
 const DAYS = 60;
 const DEMO_CHANNEL_ID = `${DEMO_CHANNEL_PREFIX}001`;
