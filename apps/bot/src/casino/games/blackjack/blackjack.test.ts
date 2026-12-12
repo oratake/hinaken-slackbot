@@ -199,6 +199,34 @@ describe("blackjackMethod", () => {
     expect(buttonsOf(client.chat.update.mock.calls[1])[0].value).not.toBe(firstValue);
   });
 
+  it("決着時の描き直しに失敗しても、残ったボタンを押せば結果で描き直す(精算はやり直さない) (#23)", async () => {
+    prepareShoe("10", "10", "9", "7"); // 19 vs 17
+    await start("BJ: $5");
+    const value = buttonsOf(client.chat.postMessage.mock.calls[0])[0].value;
+    client.chat.update.mockRejectedValueOnce(new Error("slack down"));
+    await expect(press("stand", "U1", value)).rejects.toThrow("slack down");
+    expect(balances.get("U1")).toBe(15);
+
+    await press("hit", "U1", value);
+
+    expect(client.chat.update).toHaveBeenCalledTimes(2);
+    expect(client.chat.update.mock.calls[1][0]).toEqual(client.chat.update.mock.calls[0][0]);
+    expect(buttonsOf(client.chat.update.mock.calls[1])).toEqual([]);
+    expect(balances.get("U1")).toBe(15);
+    expect(client.chat.postMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("持ち主以外が決着済みの卓のボタンを押しても描き直さない", async () => {
+    prepareShoe("10", "10", "9", "7");
+    await start("BJ: $5");
+    const value = buttonsOf(client.chat.postMessage.mock.calls[0])[0].value;
+    await press("stand", "U1", value);
+    await press("hit", "U2", value);
+
+    expect(client.chat.update).toHaveBeenCalledTimes(1);
+    expect(client.chat.postEphemeral).toHaveBeenCalledTimes(1);
+  });
+
   it("卓の ts を保存できていなければ、押されたメッセージを描き直す", async () => {
     client.chat.postMessage.mockResolvedValueOnce({ ok: true });
     prepareShoe("2", "7", "3", "10", "2", "2");

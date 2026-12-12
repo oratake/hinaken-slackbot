@@ -72,6 +72,19 @@ function playingView(row: { id: number; user_id: string }, seq: number, state: G
   return { gameId: row.id, seq, userId: row.user_id, state, actions: legalActions(state, balance) };
 }
 
+/** 決着した卓の表示。勝敗と払戻は盤面から組み立て直せるので、描き直しにも使う。 */
+function finishedView(row: { id: number; user_id: string }, seq: number, state: GameState, balanceAfter: number): TableView {
+  const { results, totalBet, totalPayout } = settle(state);
+  return {
+    gameId: row.id,
+    seq,
+    userId: row.user_id,
+    state,
+    actions: [],
+    result: { results, totalBet, totalPayout, balanceAfter },
+  };
+}
+
 // ---- 精算 ----
 
 interface Finished {
@@ -90,7 +103,7 @@ function finishGame(
   seq: number,
   balanceBeforePayout: number
 ): Finished {
-  const { results, totalBet, totalPayout } = settle(state);
+  const { totalBet, totalPayout } = settle(state);
   const balanceAfter = balanceBeforePayout + totalPayout;
   // この卓の賭け金は精算済みで、ほかに卓は持てない(1 人 1 卓)ので保留額は 0。
   const granted = needsGrant(balanceAfter, () => 0);
@@ -101,17 +114,7 @@ function finishGame(
     settlement: { payout: totalPayout, delta: totalPayout - totalBet, balance_after: balanceAfter, granted },
   });
   new UserBalanceRepository(db).set(row.user_id, granted ? GRANT_AMOUNT : balanceAfter);
-  return {
-    view: {
-      gameId: row.id,
-      seq,
-      userId: row.user_id,
-      state,
-      actions: [],
-      result: { results, totalBet, totalPayout, balanceAfter },
-    },
-    granted,
-  };
+  return { view: finishedView(row, seq, state, balanceAfter), granted };
 }
 
 function houseReply(text: string): MethodResult {
@@ -248,7 +251,7 @@ type ActionResult =
   | { kind: "notOwner" }
   | { kind: "updated"; row: BlackjackGameRow; view: TableView; granted: boolean };
 
-/** 進行中の卓で古いボタンが押されたときの結果。卓は変えず、いまの状態で描き直す。 */
+/** 古いボタンが押されたときの結果。卓は変えず、いまの状態(決着済みなら結果)で描き直す。 */
 type RefreshResult = { kind: "refresh"; row: BlackjackGameRow; view: TableView };
 
 /**
@@ -267,8 +270,12 @@ export async function handleBlackjackAction(input: BlackjackActionInput, client:
     const row = gameRepo.get(decoded.gameId);
     if (!row) return { kind: "ignored" };
     if (row.user_id !== input.userId) return { kind: "notOwner" };
-    // 決着済みの卓のボタンは何もしない。
-    if (row.status !== "playing") return { kind: "ignored" };
+    // 決着済みの卓は、結果の画面で描き直す。決着時の chat.update が失敗して
+    // 盤面とボタンが残っても、押せば結果が見えるようにするため(精算はやり直さない)。
+    if (row.status !== "playing") {
+      if (row.balance_after === null) return { kind: "ignored" };
+      return { kind: "refresh", row, view: finishedView(row, row.seq, toState(row), row.balance_after) };
+    }
 
     const state = toState(row);
     const balance = balanceRepo.get(row.user_id);
