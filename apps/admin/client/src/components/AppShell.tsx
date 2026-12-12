@@ -9,8 +9,8 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
-  Sparkles,
+  Bell,
+  ToggleRight,
   Sun,
   Trophy,
   UserRound,
@@ -29,22 +29,39 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-/** mobile: スマホでフッターに並べるか、自分のアイコンのメニューにまとめるか */
-const NAV_ITEMS: (NavItem & { mobile: "footer" | "menu" })[] = [
-  { to: "/dashboard", label: "ダッシュボード", icon: LayoutDashboard, mobile: "menu" },
-  { to: "/channels", label: "チャンネル", icon: Hash, mobile: "footer" },
-  { to: "/methods", label: "メソッド", icon: Sparkles, mobile: "footer" },
-  { to: "/ranking", label: "長者番付", icon: Trophy, mobile: "footer" },
-  { to: "/settings", label: "設定", icon: Settings, mobile: "menu" },
-];
-const FOOTER_NAV_ITEMS = NAV_ITEMS.filter((item) => item.mobile === "footer");
-const MENU_NAV_ITEMS = NAV_ITEMS.filter((item) => item.mobile === "menu");
+interface NavSection {
+  label: string;
+  items: NavItem[];
+}
+
+/**
+ * サイドバーの 2 セクション。URL は分割前のまま(ブックマークの互換)。
+ * スマホでは「カジノ」をフッターに並べ、「ボット設定」は自分のアイコンのメニューにまとめる。
+ */
+const CASINO_SECTION: NavSection = {
+  label: "カジノ",
+  items: [
+    { to: "/dashboard", label: "ダッシュボード", icon: LayoutDashboard },
+    { to: "/ranking", label: "長者番付", icon: Trophy },
+  ],
+};
+const BOT_SECTION: NavSection = {
+  label: "ボット設定",
+  items: [
+    { to: "/channels", label: "チャンネル", icon: Hash },
+    { to: "/methods", label: "機能", icon: ToggleRight },
+    { to: "/settings", label: "通知", icon: Bell },
+  ],
+};
+const NAV_SECTIONS = [CASINO_SECTION, BOT_SECTION];
 
 /** サイドバーとメニューの行の見た目(高さは呼び出し側で足す) */
 const navRowClass =
   "flex items-center gap-3 rounded-control px-3 text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none";
 const activeClass = "bg-accent-soft font-medium text-accent";
 const activeRowClass = `${activeClass} hover:bg-accent-soft hover:text-accent`;
+/** サイドバーとメニューのセクション見出し(余白は呼び出し側で足す) */
+const sectionLabelClass = "px-3 text-[11px] font-medium tracking-wide text-fg-muted";
 
 function displayNameOf(me: Me): string {
   return me.name ?? me.email ?? me.sub;
@@ -123,28 +140,38 @@ function SidebarContent({
         {!collapsed && <span className="truncate font-semibold">Slackbot Admin</span>}
       </div>
 
-      <nav aria-label="メイン" className="flex-1 px-2 py-2">
-        <ul className="flex flex-col gap-0.5">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <li key={to}>
-              <NavLink
-                to={to}
-                title={collapsed ? label : undefined}
-                className={({ isActive }) =>
-                  twMerge(
-                    navRowClass,
-                    "h-9",
-                    isActive && activeRowClass,
-                    collapsed && "justify-center px-0",
-                  )
-                }
-              >
-                <Icon aria-hidden className="size-4 shrink-0" />
-                <span className={collapsed ? "sr-only" : "truncate"}>{label}</span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+      <nav aria-label="メイン" className="flex flex-1 flex-col gap-4 px-2 py-2">
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.label}>
+            {/* 折りたたみ中は見出しの代わりに区切り線を出す */}
+            {collapsed ? (
+              <div aria-hidden className="mx-3 mb-2 border-t border-border" />
+            ) : (
+              <h2 className={twMerge(sectionLabelClass, "mb-1")}>{section.label}</h2>
+            )}
+            <ul aria-label={section.label} className="flex flex-col gap-0.5">
+              {section.items.map(({ to, label, icon: Icon }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    title={collapsed ? label : undefined}
+                    className={({ isActive }) =>
+                      twMerge(
+                        navRowClass,
+                        "h-9",
+                        isActive && activeRowClass,
+                        collapsed && "justify-center px-0",
+                      )
+                    }
+                  >
+                    <Icon aria-hidden className="size-4 shrink-0" />
+                    <span className={collapsed ? "sr-only" : "truncate"}>{label}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       <div className="flex flex-col gap-2 border-t border-border p-2">
@@ -205,11 +232,9 @@ function MobileFooter({ me }: { me: Me | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const displayName = me ? displayNameOf(me) : null;
-  // ダッシュボード・マイページ・設定の順に並べる
-  const menuItems: NavItem[] = [...MENU_NAV_ITEMS];
-  if (me) menuItems.splice(1, 0, { to: `/users/${me.sub}`, label: "マイページ", icon: UserRound });
+  const myPage: NavItem | null = me ? { to: `/users/${me.sub}`, label: "マイページ", icon: UserRound } : null;
   // メニューにまとめた画面にいる間は、アイコンを選択中の色にする
-  const menuActive = menuItems.some((item) => item.to === pathname);
+  const menuActive = [myPage, ...BOT_SECTION.items].some((item) => item?.to === pathname);
 
   // ページを移ったらメニューを閉じる
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -219,7 +244,7 @@ function MobileFooter({ me }: { me: Me | null }) {
       aria-label="メイン"
       className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex gap-1 rounded-2xl border border-border bg-surface/90 p-1 shadow-lg backdrop-blur md:hidden"
     >
-      {FOOTER_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+      {CASINO_SECTION.items.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
@@ -233,7 +258,7 @@ function MobileFooter({ me }: { me: Me | null }) {
       <DialogTrigger isOpen={menuOpen} onOpenChange={setMenuOpen}>
         <Button
           variant="ghost"
-          aria-label="メニュー(テーマ・ダッシュボード・マイページ・設定・ログアウト)"
+          aria-label="メニュー(テーマ・マイページ・ボット設定・ログアウト)"
           className={twMerge(footerItemClass, "px-0", menuActive && activeClass)}
         >
           {me ? <Avatar src={me.picture} name={displayName} size="sm" /> : <UserRound aria-hidden className="size-5" />}
@@ -252,8 +277,14 @@ function MobileFooter({ me }: { me: Me | null }) {
               </div>
             )}
             <ThemeSwitcher collapsed={false} />
-            <ul className="mt-1 flex flex-col gap-0.5">
-              {menuItems.map((item) => (
+            {myPage && (
+              <ul className="mt-1 flex flex-col gap-0.5">
+                <MenuLink {...myPage} />
+              </ul>
+            )}
+            <h2 className={twMerge(sectionLabelClass, "mt-2")}>{BOT_SECTION.label}</h2>
+            <ul aria-label={BOT_SECTION.label} className="flex flex-col gap-0.5">
+              {BOT_SECTION.items.map((item) => (
                 <MenuLink key={item.to} {...item} />
               ))}
             </ul>
