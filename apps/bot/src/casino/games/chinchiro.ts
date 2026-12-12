@@ -215,7 +215,7 @@ export const chinchiroMethod: BotMethod = {
 
       let finalBalance = balanceAfterBet;
       let granted = false;
-      if (needsGrant(balanceAfterBet, pendingStake(ctx.db, userId))) {
+      if (needsGrant(balanceAfterBet, () => pendingStake(ctx.db, userId))) {
         finalBalance = GRANT_AMOUNT;
         granted = true;
         historyRepo.record({

@@ -92,7 +92,8 @@ function finishGame(
 ): Finished {
   const { results, totalBet, totalPayout } = settle(state);
   const balanceAfter = balanceBeforePayout + totalPayout;
-  const granted = needsGrant(balanceAfter);
+  // この卓の賭け金は精算済みで、ほかに卓は持てない(1 人 1 卓)ので保留額は 0。
+  const granted = needsGrant(balanceAfter, () => 0);
   new BlackjackGameRepository(db).update(row.id, {
     table: toTable(state),
     total_bet: totalBet,

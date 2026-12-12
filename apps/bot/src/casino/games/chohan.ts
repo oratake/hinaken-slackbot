@@ -99,7 +99,7 @@ export const chohanMethod: BotMethod = {
 
       let finalBalance = balanceAfterBet;
       let granted = false;
-      if (needsGrant(balanceAfterBet, pendingStake(ctx.db, userId))) {
+      if (needsGrant(balanceAfterBet, () => pendingStake(ctx.db, userId))) {
         // 救済措置: 帝愛ファイナンス株式会社から $1 の貸付。
         finalBalance = balanceAfterBet + GRANT_AMOUNT;
         granted = true;

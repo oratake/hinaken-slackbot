@@ -45,7 +45,7 @@ describe("evaluateHand", () => {
 });
 
 describe("chinchiroMethod", () => {
-  let db: TestDb["db"];
+  let db: DrizzleDB;
   let sqlite: TestDb["sqlite"];
   let postMessage: ReturnType<typeof vi.fn>;
 

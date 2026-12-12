@@ -29,10 +29,11 @@ export function pendingStake(db: DrizzleDB, userId: string): number {
 
 /**
  * 精算後の残高で、帝愛ファイナンスの貸付が発生するか。
- * 手持ちが $0 でも、ほかの賭場に保留中の賭け金(pending)があれば貸さない。
+ * 手持ちが $0 でも、ほかの賭場に保留中の賭け金があれば貸さない。
+ * 保留額は $0 のときだけ要るので、関数で渡して必要なときにだけ引く。
  */
-export function needsGrant(balanceAfter: number, pending = 0): boolean {
-  return balanceAfter === 0 && pending === 0;
+export function needsGrant(balanceAfter: number, pending: () => number): boolean {
+  return balanceAfter === 0 && pending() === 0;
 }
 
 /** 帝愛ファイナンス名義の返信。 */

@@ -25,7 +25,7 @@ function makeCtx(db: DrizzleDB, postMessage: ReturnType<typeof vi.fn>): MethodCo
 }
 
 describe("chohanMethod", () => {
-  let db: TestDb["db"];
+  let db: DrizzleDB;
   let sqlite: TestDb["sqlite"];
   let postMessage: ReturnType<typeof vi.fn>;
 
