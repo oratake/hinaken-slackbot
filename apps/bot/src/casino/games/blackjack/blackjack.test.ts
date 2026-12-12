@@ -99,17 +99,13 @@ describe("blackjackMethod", () => {
   });
 
   describe("match", () => {
-    it.each(["ブラックジャック: $10", "BJ: $10", "bj：$ 10", "ブラックジャック: 軍資金"])("%s にマッチする", (t) => {
+    it.each(["ブラックジャック: $10", "BJ: $10", "bj：$ 10"])("%s にマッチする", (t) => {
       expect(blackjackMethod.match(t)).toBe(true);
     });
-    it.each(["ブラックジャック: 10", "BJ $10", "チンチロ: $10"])("%s にはマッチしない", (t) => {
+    // 軍資金の照会は wallet が受ける(#40)
+    it.each(["ブラックジャック: 10", "BJ $10", "チンチロ: $10", "ブラックジャック: 軍資金"])("%s にはマッチしない", (t) => {
       expect(blackjackMethod.match(t)).toBe(false);
     });
-  });
-
-  it("軍資金を照会できる", async () => {
-    const res = await start("ブラックジャック: 軍資金");
-    expect(res).toMatchObject({ text: `軍資金: $${DEFAULT_BALANCE}`, username: "地下カジノ" });
   });
 
   it("開始すると賭け金を保留し、ボタン付きの卓を投稿して ts を保存する", async () => {

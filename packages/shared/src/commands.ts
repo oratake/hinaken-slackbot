@@ -54,12 +54,25 @@ export const COMMAND_CATALOG = [
     usage: [{ command: "10 to HEX", description: "進数変換(HEX / DEC / BIN、入力は 0x・0b も可)" }],
   },
   {
+    id: "wallet",
+    category: "casino",
+    label: "軍資金",
+    usage: [
+      { command: "軍資金", description: "自分の軍資金・帝愛への借金・長者番付の順位を見る" },
+      // 賭場ごとにあった旧コマンド。慣れた人の入力が無反応にならないよう受け付ける。
+      { command: "丁半: 軍資金", description: "「軍資金」と同じ", hidden: true },
+      { command: "チンチロ: 軍資金", description: "「軍資金」と同じ", hidden: true },
+      { command: "チンチロリン: 軍資金", description: "「軍資金」と同じ", hidden: true },
+      { command: "BJ: 軍資金", description: "「軍資金」と同じ", hidden: true },
+      { command: "ブラックジャック: 軍資金", description: "「軍資金」と同じ", hidden: true },
+    ],
+  },
+  {
     id: "chohan",
     category: "casino",
     label: "丁半博打",
     usage: [
       { command: "丁半: 丁 $100", description: "丁か半に賭ける" },
-      { command: "丁半: 軍資金", description: "自分の軍資金を見る" },
     ],
   },
   {
@@ -68,7 +81,6 @@ export const COMMAND_CATALOG = [
     label: "チンチロリン",
     usage: [
       { command: "チンチロ: $100", description: "親とチンチロリンで勝負する" },
-      { command: "チンチロ: 軍資金", description: "自分の軍資金を見る" },
     ],
   },
   {
@@ -77,7 +89,6 @@ export const COMMAND_CATALOG = [
     label: "ブラックジャック",
     usage: [
       { command: "BJ: $100", description: "ディーラーとブラックジャックで勝負する" },
-      { command: "BJ: 軍資金", description: "自分の軍資金を見る" },
     ],
   },
   {

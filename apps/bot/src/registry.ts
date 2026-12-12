@@ -8,12 +8,14 @@ import { diceMethod } from "./tools/dice.js";
 import { createHelpMethod } from "./tools/help.js";
 import { radixMethod } from "./tools/radix.js";
 import { repayMethod } from "./casino/repay.js";
+import { walletMethod } from "./casino/wallet.js";
 
 /** カタログの id ごとに実装を 1 つ。カタログにコマンドを足して登録を忘れると型エラーになる。並び順が照合の順。 */
 const byId: Record<MethodId, BotMethod> = {
   dedede: dededeMethod,
   dice: diceMethod,
   radix: radixMethod,
+  wallet: walletMethod,
   chohan: chohanMethod,
   chinchiro: chinchiroMethod,
   blackjack: blackjackMethod,

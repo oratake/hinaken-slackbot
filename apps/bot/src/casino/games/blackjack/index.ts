@@ -27,7 +27,6 @@ import {
 import { ACTION_PREFIX, decodeButtonValue, renderTable, type TableView } from "./view.js";
 
 const BET_RE = /^(?:ブラックジャック|BJ)[:：]\s*\$\s*(\d+)\s*$/i;
-const BALANCE_RE = /^(?:ブラックジャック|BJ)[:：]\s*軍資金\s*$/i;
 
 /** 卓を開く胴元(通常返信の差出人)。 */
 const HOUSE_USERNAME = "地下カジノ";
@@ -132,7 +131,7 @@ export const blackjackMethod: BotMethod = {
   id: "blackjack",
   match(text: string): boolean {
     const t = text.trim();
-    return BET_RE.test(t) || BALANCE_RE.test(t);
+    return BET_RE.test(t);
   },
 
   async execute(text: string, ctx: MethodContext): Promise<MethodResult | void> {
@@ -140,10 +139,6 @@ export const blackjackMethod: BotMethod = {
     const userId = ctx.event.user;
     const channelId = ctx.event.channel;
     if (!userId || !channelId) return { text: "ユーザーを特定できませんでした。" };
-
-    if (BALANCE_RE.test(t)) {
-      return houseReply(`軍資金: ${fmt(new UserBalanceRepository(ctx.db).get(userId))}`);
-    }
 
     const m = BET_RE.exec(t);
     if (!m) return { text: "不正な入力です。" };

@@ -3,7 +3,6 @@ import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
 import { fmt, GRANT_AMOUNT, needsGrant, pendingStake, postGrant } from "../bank.js";
 
 const BET_RE = /^チンチロ(?:リン)?[:：]\s*\$\s*(\d+)\s*$/;
-const BALANCE_RE = /^チンチロ(?:リン)?[:：]\s*軍資金\s*$/;
 
 /** 勝負の結果を配信する胴元(通常返信の差出人)。 */
 const HOUSE_USERNAME = "地下チンチロ会場";
@@ -134,19 +133,13 @@ export const chinchiroMethod: BotMethod = {
   id: "chinchiro",
   match(text: string): boolean {
     const t = text.trim();
-    return BET_RE.test(t) || BALANCE_RE.test(t);
+    return BET_RE.test(t);
   },
 
   async execute(text: string, ctx: MethodContext): Promise<MethodResult | void> {
     const t = text.trim();
     const userId = ctx.event.user;
     const channelId = ctx.event.channel;
-
-    if (BALANCE_RE.test(t)) {
-      if (!userId) return { text: "ユーザーを特定できませんでした。" };
-      const balance = new UserBalanceRepository(ctx.db).get(userId);
-      return { text: `軍資金: ${fmt(balance)}`, username: HOUSE_USERNAME, iconEmoji: HOUSE_ICON_EMOJI };
-    }
 
     const m = BET_RE.exec(t);
     if (!m) return { text: "不正な入力です。" };
