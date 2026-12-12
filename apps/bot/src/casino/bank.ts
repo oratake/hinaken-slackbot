@@ -7,8 +7,8 @@ import type { MethodResult } from "../method.js";
  */
 
 /** 帝愛ファイナンスの名義。貸付と返済のメッセージの差出人。 */
-export const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
-export const TEIAI_ICON_EMOJI = ":teiai_group:";
+const TEIAI_USERNAME = "帝愛ファイナンス株式会社";
+const TEIAI_ICON_EMOJI = ":teiai_group:";
 
 /** 救済貸付額($0 になったユーザーに $1 が貸し付けられる)。 */
 export const GRANT_AMOUNT = 1;

@@ -1,7 +1,7 @@
 import type { App } from "@slack/bolt";
 import type { DrizzleDB } from "@slackbot/db";
-import { handleBlackjackAction } from "./index.js";
-import { ACTION_PREFIX } from "./view.js";
+import { handleBlackjackAction } from "../casino/games/blackjack/index.js";
+import { ACTION_PREFIX } from "../casino/games/blackjack/view.js";
 
 /** ブラックジャックの卓のボタン(Interactivity の有効化が必要)。 */
 export function registerBlackjackActions(app: App, db: DrizzleDB): void {

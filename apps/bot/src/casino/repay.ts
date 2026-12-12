@@ -1,6 +1,6 @@
 import { DebtRepository, UserBalanceRepository } from "@slackbot/db";
 import type { BotMethod, MethodContext, MethodResult } from "../method.js";
-import { fmt, teiaiReply as reply } from "./bank.js";
+import { fmt, teiaiReply } from "./bank.js";
 
 const REPAY_RE = /^返済[:：]\s*\$\s*(\d+)\s*$/;
 
@@ -25,7 +25,7 @@ export const repayMethod: BotMethod = {
     if (!userId || !channelId) return { text: "ユーザーを特定できませんでした。" };
 
     const amount = parseInt(m[1], 10);
-    if (amount < 1) return reply("返済額は$1以上で入力してください。");
+    if (amount < 1) return teiaiReply("返済額は$1以上で入力してください。");
 
     const balanceRepo = new UserBalanceRepository(ctx.db);
     const debtRepo = new DebtRepository(ctx.db);
@@ -34,14 +34,14 @@ export const repayMethod: BotMethod = {
     // ブラックジャックの卓の進行中は賭け金が残高から差し引かれているので、保留分は返済に回らない。
     return ctx.db.transaction((): MethodResult => {
       const debt = debtRepo.outstanding(userId);
-      if (debt <= 0) return reply("借金はありません。");
-      if (amount > debt) return reply(`借金は ${fmt(debt)} です。それ以下の額を指定してください。`);
+      if (debt <= 0) return teiaiReply("借金はありません。");
+      if (amount > debt) return teiaiReply(`借金は ${fmt(debt)} です。それ以下の額を指定してください。`);
 
       const balance = balanceRepo.get(userId);
       // ここに来るのは amount <= debt のときなので、上限は debt ではなく手元の額で決まる
       const max = balance - MIN_BALANCE_AFTER;
       if (amount > max) {
-        return reply(
+        return teiaiReply(
           max > 0
             ? `返済後も軍資金を ${fmt(MIN_BALANCE_AFTER)} 以上残してください(いま返済できるのは最大 ${fmt(max)})。`
             : `返済後も軍資金を ${fmt(MIN_BALANCE_AFTER)} 以上残してください(いまの軍資金 ${fmt(balance)} では返済できません)。`
@@ -59,7 +59,7 @@ export const repayMethod: BotMethod = {
         debt_after: debtAfter,
       });
       const text = `返済を受け付けました。 金:${fmt(amount)} / 残りの借金 ${fmt(debtAfter)} / 軍資金 ${fmt(balanceAfter)}`;
-      return reply(debtAfter === 0 ? `${text}\n完済です。` : text);
+      return teiaiReply(debtAfter === 0 ? `${text}\n完済です。` : text);
     });
   },
 };

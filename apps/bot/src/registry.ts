@@ -18,5 +18,3 @@ export const methods: BotMethod[] = [
   repayMethod,
   createHelpMethod(() => methods),
 ];
-
-export * from "./method.js";

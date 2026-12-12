@@ -2,7 +2,7 @@ import { App } from "@slack/bolt";
 import { getDb, MethodRepository } from "@slackbot/db";
 import { config } from "./config.js";
 import { methods } from "./registry.js";
-import { registerBlackjackActions } from "./casino/games/blackjack/actions.js";
+import { registerBlackjackActions } from "./slack/actions.js";
 import { createDispatcher } from "./slack/dispatcher.js";
 import { registerNotifications } from "./slack/notifications.js";
 
