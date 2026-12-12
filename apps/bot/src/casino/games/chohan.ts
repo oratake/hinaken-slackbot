@@ -1,6 +1,6 @@
 import { UserBalanceRepository, BetHistoryRepository } from "@slackbot/db";
 import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
-import { fmt, GRANT_AMOUNT, needsGrant, postGrant } from "../bank.js";
+import { fmt, GRANT_AMOUNT, needsGrant, pendingStake, postGrant } from "../bank.js";
 
 const BET_RE = /^丁半[:：]\s*(半|丁)\s*\$\s*(\d+)\s*$/;
 const BALANCE_RE = /^丁半[:：]\s*軍資金\s*$/;
@@ -99,7 +99,7 @@ export const chohanMethod: BotMethod = {
 
       let finalBalance = balanceAfterBet;
       let granted = false;
-      if (needsGrant(balanceAfterBet)) {
+      if (needsGrant(balanceAfterBet, pendingStake(ctx.db, userId))) {
         // 救済措置: 帝愛ファイナンス株式会社から $1 の貸付。
         finalBalance = balanceAfterBet + GRANT_AMOUNT;
         granted = true;

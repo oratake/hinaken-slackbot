@@ -1,6 +1,6 @@
 import { UserBalanceRepository, ChinchiroHistoryRepository } from "@slackbot/db";
 import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
-import { fmt, GRANT_AMOUNT, needsGrant, postGrant } from "../bank.js";
+import { fmt, GRANT_AMOUNT, needsGrant, pendingStake, postGrant } from "../bank.js";
 
 const BET_RE = /^チンチロ(?:リン)?[:：]\s*\$\s*(\d+)\s*$/;
 const BALANCE_RE = /^チンチロ(?:リン)?[:：]\s*軍資金\s*$/;
@@ -215,7 +215,7 @@ export const chinchiroMethod: BotMethod = {
 
       let finalBalance = balanceAfterBet;
       let granted = false;
-      if (needsGrant(balanceAfterBet)) {
+      if (needsGrant(balanceAfterBet, pendingStake(ctx.db, userId))) {
         finalBalance = GRANT_AMOUNT;
         granted = true;
         historyRepo.record({

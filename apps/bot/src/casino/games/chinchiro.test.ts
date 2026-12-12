@@ -1,37 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "@slackbot/db";
-import { UserBalanceRepository, ChinchiroHistoryRepository, DEFAULT_BALANCE } from "@slackbot/db";
+import {
+  UserBalanceRepository,
+  ChinchiroHistoryRepository,
+  BlackjackGameRepository,
+  DEFAULT_BALANCE,
+} from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { MethodContext } from "../../method.js";
 import { chinchiroMethod, evaluateHand } from "./chinchiro.js";
-
-function setupDb() {
-  const sqlite = new Database(":memory:");
-  const db = drizzle(sqlite, { schema });
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS user_balances (
-      user_id TEXT PRIMARY KEY,
-      balance INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS chinchiro_history (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id TEXT NOT NULL,
-      channel_id TEXT NOT NULL,
-      bet INTEGER NOT NULL,
-      dealer_rolls TEXT NOT NULL,
-      dealer_hand TEXT NOT NULL,
-      player_rolls TEXT NOT NULL,
-      player_hand TEXT NOT NULL,
-      outcome TEXT NOT NULL,
-      delta INTEGER NOT NULL,
-      balance_after INTEGER NOT NULL,
-      created_at TEXT NOT NULL
-    );
-  `);
-  return { db, sqlite };
-}
+import { setupTestDb, type TestDb } from "../../testing/db.js";
 
 /** Math.random を制御して出目を決定的にする(die = floor(r*6)+1)。 */
 function mockDice(...values: number[]) {
@@ -68,12 +45,12 @@ describe("evaluateHand", () => {
 });
 
 describe("chinchiroMethod", () => {
-  let db: ReturnType<typeof drizzle<typeof schema>>;
-  let sqlite: Database.Database;
+  let db: TestDb["db"];
+  let sqlite: TestDb["sqlite"];
   let postMessage: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    ({ db, sqlite } = setupDb());
+    ({ db, sqlite } = setupTestDb());
     postMessage = vi.fn();
   });
 
@@ -134,6 +111,20 @@ describe("chinchiroMethod", () => {
     expect((postMessage.mock.calls[1][0] as { username: string }).username).toBe("帝愛ファイナンス株式会社");
     expect(balance()).toBe(1);
     expect(history().map((h) => h.outcome)).toEqual(["grant", "lose"]);
+  });
+
+  it("does not grant while a blackjack table still holds a stake (#21)", async () => {
+    mockDice(1, 1, 1);
+    new BlackjackGameRepository(db).create({
+      user_id: "U123",
+      channel_id: "C123",
+      total_bet: 5,
+      table: { shoe: [], dealer: [], hands: [], activeHand: 0 },
+    });
+    await chinchiroMethod.execute("チンチロ: $5", makeCtx(db, postMessage));
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(balance()).toBe(0);
+    expect(history().map((h) => h.outcome)).toEqual(["lose"]);
   });
 
   it("dealer ヒフミ pays 2x", async () => {

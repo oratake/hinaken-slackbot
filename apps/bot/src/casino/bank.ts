@@ -1,4 +1,5 @@
 import type { WebClient } from "@slack/web-api";
+import { BlackjackGameRepository, type DrizzleDB } from "@slackbot/db";
 import type { MethodResult } from "../method.js";
 
 /**
@@ -18,9 +19,20 @@ export function fmt(n: number): string {
   return `$${n.toLocaleString("en-US")}`;
 }
 
-/** 精算後の残高で、帝愛ファイナンスの貸付が発生するか。 */
-export function needsGrant(balanceAfter: number): boolean {
-  return balanceAfter === 0;
+/**
+ * ほかの賭場に保留中の賭け金(いまはブラックジャックの進行中の卓だけ)。
+ * 保留分は決着すれば戻りうるので、軍資金が尽きたかの判定に含める。
+ */
+export function pendingStake(db: DrizzleDB, userId: string): number {
+  return new BlackjackGameRepository(db).findPlaying(userId)?.total_bet ?? 0;
+}
+
+/**
+ * 精算後の残高で、帝愛ファイナンスの貸付が発生するか。
+ * 手持ちが $0 でも、ほかの賭場に保留中の賭け金(pending)があれば貸さない。
+ */
+export function needsGrant(balanceAfter: number, pending = 0): boolean {
+  return balanceAfter === 0 && pending === 0;
 }
 
 /** 帝愛ファイナンス名義の返信。 */
