@@ -1,38 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { BlackjackGameRepository, DebtRepository, UserBalanceRepository, chinchiroHistory } from "@slackbot/db";
+import { BlackjackGameRepository, DebtRepository, UserBalanceRepository } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
-import type { MethodContext } from "../method.js";
 import { setupTestDb, type TestDb } from "../testing/db.js";
+import { borrow, makeMethodCtx as makeCtx } from "../testing/fixtures.js";
 import { repayMethod } from "./repay.js";
-
-function makeCtx(db: DrizzleDB): MethodContext {
-  return {
-    event: { type: "message", text: "", user: "U1", channel: "C1" },
-    client: {},
-    db,
-  } as unknown as MethodContext;
-}
-
-/** チンチロの貸付を n 回分入れて、借金を $n にする。 */
-function borrow(db: DrizzleDB, n: number) {
-  for (let i = 0; i < n; i++) {
-    db.insert(chinchiroHistory)
-      .values({
-        user_id: "U1",
-        channel_id: "C1",
-        bet: 0,
-        dealer_rolls: "[]",
-        dealer_hand: "",
-        player_rolls: "[]",
-        player_hand: "",
-        outcome: "grant",
-        delta: 1,
-        balance_after: 1,
-        created_at: "2026-12-01T00:00:00.000Z",
-      })
-      .run();
-  }
-}
 
 describe("repayMethod", () => {
   let db: DrizzleDB;
@@ -67,7 +38,7 @@ describe("repayMethod", () => {
   });
 
   it("返済すると軍資金と借金が減り、履歴に残る", async () => {
-    borrow(db, 5);
+    borrow(db, "U1", 5);
     balances.set("U1", 20);
 
     const result = await run("返済: $3");
@@ -80,7 +51,7 @@ describe("repayMethod", () => {
   });
 
   it("完済したら完済と伝える", async () => {
-    borrow(db, 2);
+    borrow(db, "U1", 2);
     balances.set("U1", 10);
 
     const result = await run("返済: $2");
@@ -97,7 +68,7 @@ describe("repayMethod", () => {
   });
 
   it("借金を超える額は断って、今の借金額を伝える", async () => {
-    borrow(db, 3);
+    borrow(db, "U1", 3);
     balances.set("U1", 100);
 
     expect((await run("返済: $4"))?.text).toBe("借金は $3 です。それ以下の額を指定してください。");
@@ -106,7 +77,7 @@ describe("repayMethod", () => {
   });
 
   it("手持ちが $1 を割る額は断って、返済できる上限を伝える", async () => {
-    borrow(db, 5);
+    borrow(db, "U1", 5);
     balances.set("U1", 4);
 
     expect((await run("返済: $4"))?.text).toBe(
@@ -119,7 +90,7 @@ describe("repayMethod", () => {
   });
 
   it("軍資金が $1 しかなければ返済できない", async () => {
-    borrow(db, 5);
+    borrow(db, "U1", 5);
     balances.set("U1", 1);
     expect((await run("返済: $1"))?.text).toBe(
       "返済後も軍資金を $1 以上残してください(いまの軍資金 $1 では返済できません)。"
@@ -127,14 +98,14 @@ describe("repayMethod", () => {
   });
 
   it("$0 の指定は断る", async () => {
-    borrow(db, 5);
+    borrow(db, "U1", 5);
     balances.set("U1", 10);
     expect((await run("返済: $0"))?.text).toBe("返済額は$1以上で入力してください。");
     expect(balances.get("U1")).toBe(10);
   });
 
   it("ブラックジャックの卓の進行中は、保留中の賭け金を返済に回さない", async () => {
-    borrow(db, 5);
+    borrow(db, "U1", 5);
     // 軍資金 $10 から $8 を賭けて卓を開いた状態(残高は保留後の $2)
     balances.set("U1", 2);
     new BlackjackGameRepository(db).create({

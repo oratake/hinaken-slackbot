@@ -3,7 +3,6 @@ import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
 import { fmt, GRANT_AMOUNT, needsGrant, pendingStake, postGrant } from "../bank.js";
 
 const BET_RE = /^丁半[:：]\s*(半|丁)\s*\$\s*(\d+)\s*$/;
-const BALANCE_RE = /^丁半[:：]\s*軍資金\s*$/;
 
 /** 丁半競技結果を配信する団体(通常返信の差出人)。 */
 const FED_USERNAME = "公益財団法人 丁半競技連盟";
@@ -40,20 +39,13 @@ export const chohanMethod: BotMethod = {
   id: "chohan",
   match(text: string): boolean {
     const t = text.trim();
-    return BET_RE.test(t) || BALANCE_RE.test(t);
+    return BET_RE.test(t);
   },
 
   async execute(text: string, ctx: MethodContext): Promise<MethodResult | void> {
     const t = text.trim();
     const userId = ctx.event.user;
     const channelId = ctx.event.channel;
-
-    // 軍資金照会: 「丁半: 軍資金」
-    if (BALANCE_RE.test(t)) {
-      if (!userId) return { text: "ユーザーを特定できませんでした。" };
-      const balance = new UserBalanceRepository(ctx.db).get(userId);
-      return { text: `軍資金: ${fmt(balance)}`, username: FED_USERNAME, iconEmoji: FED_ICON_EMOJI };
-    }
 
     const m = BET_RE.exec(t);
     if (!m) return { text: "不正な入力です。" };

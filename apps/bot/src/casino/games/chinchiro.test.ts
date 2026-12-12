@@ -3,7 +3,6 @@ import {
   UserBalanceRepository,
   ChinchiroHistoryRepository,
   BlackjackGameRepository,
-  DEFAULT_BALANCE,
 } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { MethodContext } from "../../method.js";
@@ -64,25 +63,21 @@ describe("chinchiroMethod", () => {
   const history = () => new ChinchiroHistoryRepository(db).listByUser("U123");
 
   describe("match", () => {
-    it("matches bet and balance commands", () => {
+    it("matches bet commands", () => {
       expect(chinchiroMethod.match("チンチロ: $10")).toBe(true);
       expect(chinchiroMethod.match("チンチロ：$ 5")).toBe(true);
       expect(chinchiroMethod.match("チンチロリン: $5")).toBe(true);
-      expect(chinchiroMethod.match("チンチロ: 軍資金")).toBe(true);
     });
 
     it("does not match other inputs", () => {
       expect(chinchiroMethod.match("チンチロ: 10")).toBe(false);
       expect(chinchiroMethod.match("丁半: 半 $20")).toBe(false);
       expect(chinchiroMethod.match("チンチロ")).toBe(false);
+      // 軍資金の照会は wallet が受ける(#40)
+      expect(chinchiroMethod.match("チンチロ: 軍資金")).toBe(false);
     });
   });
 
-  it("reports the shared balance", async () => {
-    const result = await chinchiroMethod.execute("チンチロ: 軍資金", makeCtx(db, postMessage));
-    expect(result?.text).toBe(`軍資金: $${DEFAULT_BALANCE}`);
-    expect(result?.username).toBe("地下チンチロ会場");
-  });
 
   it("player wins when their 目 beats the dealer's", async () => {
     mockDice(2, 2, 3, /* player */ 5, 5, 6);

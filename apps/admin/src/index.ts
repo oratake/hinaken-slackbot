@@ -172,8 +172,7 @@ app.get("/api/users/:user_id", async (c) => {
   if (!USER_ID_RE.test(userId)) return c.json({ error: "invalid user id" }, 400);
 
   const profiles = await resolveProfiles(config.slackBotToken);
-  const ranking = userBalanceRepo.listAll();
-  const rankIndex = ranking.findIndex((r) => r.user_id === userId);
+  const { rank, total, balance, pending } = userBalanceRepo.standing(userId);
   // BJ の卓が開いていた間の残高は、保留中の賭け金の分だけ少なく記録されているので足し戻す(#22)
   const stakeWindows = blackjackRepo.stakeWindows(userId);
   const plays = addPendingStakes(playStatsRepo.listByUser(userId), stakeWindows, (p) => p.game === "blackjack");
@@ -182,10 +181,10 @@ app.get("/api/users/:user_id", async (c) => {
     profile: {
       ...userRef(profiles, userId),
       // 軍資金の行がなければ、まだ遊んでいないので順位はなく、軍資金は初期値
-      rank: rankIndex >= 0 ? rankIndex + 1 : null,
-      totalUsers: ranking.length,
-      balance: ranking[rankIndex]?.balance ?? DEFAULT_BALANCE,
-      pending: ranking[rankIndex]?.pending ?? 0,
+      rank,
+      totalUsers: total,
+      balance,
+      pending,
       initialBalance: DEFAULT_BALANCE,
     },
     summary: summarizeUser(plays, repayments),

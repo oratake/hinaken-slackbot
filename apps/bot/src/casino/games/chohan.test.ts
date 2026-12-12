@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { UserBalanceRepository, BetHistoryRepository, BlackjackGameRepository, DEFAULT_BALANCE } from "@slackbot/db";
+import { UserBalanceRepository, BetHistoryRepository, BlackjackGameRepository } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { MethodContext } from "../../method.js";
 import { chohanMethod } from "./chohan.js";
@@ -40,10 +40,9 @@ describe("chohanMethod", () => {
   });
 
   describe("match", () => {
-    it("matches bet and balance commands", () => {
+    it("matches bet commands", () => {
       expect(chohanMethod.match("丁半: 半 $20")).toBe(true);
       expect(chohanMethod.match("丁半：丁 $10")).toBe(true);
-      expect(chohanMethod.match("丁半:軍資金")).toBe(true);
       expect(chohanMethod.match(" 丁半: 半 $20 ")).toBe(true);
     });
 
@@ -52,23 +51,8 @@ describe("chohanMethod", () => {
       expect(chohanMethod.match("丁半: 裏 $20")).toBe(false);
       expect(chohanMethod.match("丁半: 半 20")).toBe(false);
       expect(chohanMethod.match("デデデ3")).toBe(false);
-    });
-  });
-
-  describe("balance query", () => {
-    it("reports default balance for unknown users", async () => {
-      const ctx = makeCtx(db, postMessage);
-      const result = await chohanMethod.execute("丁半: 軍資金", ctx);
-      expect(result?.text).toBe(`軍資金: $${DEFAULT_BALANCE}`);
-      expect(result?.username).toBe("公益財団法人 丁半競技連盟");
-      expect(result?.iconEmoji).toBe(":atarime:");
-    });
-
-    it("formats balance with thousands separators", async () => {
-      new UserBalanceRepository(db).set("U123", 1100);
-      const ctx = makeCtx(db, postMessage);
-      const result = await chohanMethod.execute("丁半: 軍資金", ctx);
-      expect(result?.text).toBe("軍資金: $1,100");
+      // 軍資金の照会は wallet が受ける(#40)
+      expect(chohanMethod.match("丁半: 軍資金")).toBe(false);
     });
   });
 
