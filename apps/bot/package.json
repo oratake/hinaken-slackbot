@@ -12,6 +12,7 @@
     "seed": "tsx src/scripts/seedDemo.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@slack/bolt": "^5.2.0",
     "@slack/web-api": "^7.10.0",
     "@slackbot/db": "workspace:*",

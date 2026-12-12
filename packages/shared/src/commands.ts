@@ -54,6 +54,16 @@ export const COMMAND_CATALOG = [
     usage: [{ command: "10 to HEX", description: "進数変換(HEX / DEC / BIN、入力は 0x・0b も可)" }],
   },
   {
+    id: "fortune",
+    category: "tool",
+    label: "占い",
+    usage: [
+      { command: "占い: おみくじ", description: "今日の運勢を占う(タロット / 星座 / 数秘術 / 名前 も選べる。結果は 1 日固定)" },
+      { command: "占い: 誕生日 2000-01-01", description: "星座・数秘術に使う誕生日を登録する" },
+      { command: "占い: 名前 たろう", description: "名前占いに使う名前を登録する" },
+    ],
+  },
+  {
     id: "wallet",
     category: "casino",
     label: "軍資金",
@@ -81,6 +91,9 @@ export const COMMAND_CATALOG = [
     label: "チンチロリン",
     usage: [
       { command: "チンチロ: $100", description: "親とチンチロリンで勝負する" },
+      { command: "チンチロ: おみくじ", description: "「今日の賽」を引く(1 日 1 回無料)" },
+      { command: "チンチロ: 引き直し", description: "賽銭を納めて今日の賽を引き直す" },
+      { command: "チンチロ: 賽銭箱", description: "賽銭箱(ジャックポット)の額を見る" },
     ],
   },
   {

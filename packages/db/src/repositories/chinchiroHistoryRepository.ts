@@ -16,6 +16,10 @@ export interface ChinchiroHistoryEntry {
   outcome: "win" | "lose" | "draw" | "grant";
   delta: number;
   balance_after: number;
+  /** その回に効いていた「今日の賽」の id(くじを引いていない日と貸付は null)。 */
+  omikuji?: string | null;
+  /** 賽銭箱のジャックポットで受け取った額(delta に含む)。 */
+  jackpot?: number | null;
 }
 
 export class ChinchiroHistoryRepository {

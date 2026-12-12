@@ -7,6 +7,9 @@ import { dededeMethod } from "./tools/dedede.js";
 import { diceMethod } from "./tools/dice.js";
 import { createHelpMethod } from "./tools/help.js";
 import { radixMethod } from "./tools/radix.js";
+import { createFortuneMethod } from "./tools/fortune/index.js";
+import { createClaudeWriter } from "./tools/fortune/writer.js";
+import { config } from "./config.js";
 import { repayMethod } from "./casino/repay.js";
 import { walletMethod } from "./casino/wallet.js";
 
@@ -15,6 +18,9 @@ const byId: Record<MethodId, BotMethod> = {
   dedede: dededeMethod,
   dice: diceMethod,
   radix: radixMethod,
+  fortune: createFortuneMethod({
+    writer: createClaudeWriter({ apiKey: config.anthropicApiKey, model: config.fortuneModel }),
+  }),
   wallet: walletMethod,
   chohan: chohanMethod,
   chinchiro: chinchiroMethod,
