@@ -8,7 +8,7 @@ import type { MethodContext } from "../method.js";
 import { createHelpMethod, formatCommandList } from "./help.js";
 import { methods } from "../registry.js";
 
-const ADMIN_URL = "https://hinaken-slackbot-admin.oratake.uk/";
+const DOCS_URL = "https://hinaken-slackbot-admin.oratake.uk/docs";
 
 const catalog: CommandEntry[] = [
   { id: "foo", category: "tool", label: "Foo", usage: [{ command: "foo", description: "Foo をする" }] },
@@ -61,9 +61,9 @@ describe("helpMethod", () => {
     expect(helpMethod.match("help")).toBe(false);
   });
 
-  it("returns the admin URL", async () => {
+  it("returns the docs URL", async () => {
     const result = await helpMethod.execute("helpくれ", {} as never);
-    expect(result?.text).toBe(ADMIN_URL);
+    expect(result?.text).toBe(`遊び方(コマンドと賭場のルール): ${DOCS_URL}`);
   });
 
   it("lists only enabled methods for 'コマンド一覧'", async () => {
@@ -78,8 +78,8 @@ describe("helpMethod", () => {
         "• `foo` … Foo をする",
         "*ヘルプ*",
         "• `コマンド一覧` … この一覧を出す",
-        "• `helpくれ` … 管理画面の URL を出す",
-        `詳しくは管理画面: ${ADMIN_URL}`,
+        "• `helpくれ` … 遊び方(コマンドと賭場のルール)の URL を出す",
+        `賭場のルールは遊び方: ${DOCS_URL}`,
       ].join("\n")
     );
   });

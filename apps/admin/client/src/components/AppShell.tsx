@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Dialog, DialogTrigger, Link, Popover, ToggleButton, ToggleButtonGroup } from "react-aria-components";
 import {
+  BookOpen,
   Hash,
   LayoutDashboard,
   LogOut,
@@ -41,6 +42,7 @@ interface NavSection {
 const CASINO_SECTION: NavSection = {
   label: "カジノ",
   items: [
+    { to: "/", label: "遊び方", icon: BookOpen },
     { to: "/dashboard", label: "ダッシュボード", icon: LayoutDashboard },
     { to: "/ranking", label: "長者番付", icon: Trophy },
   ],
@@ -117,6 +119,18 @@ export function AppShell({ me, children }: { me: Me | null; children: ReactNode 
   );
 }
 
+/** 左上のロゴ(ゲスト向けの枠でも使う) */
+export function BrandMark() {
+  return (
+    <span
+      aria-hidden
+      className="flex size-7 shrink-0 items-center justify-center rounded-control bg-accent text-sm font-bold text-accent-fg"
+    >
+      S
+    </span>
+  );
+}
+
 function SidebarContent({
   me,
   collapsed,
@@ -131,12 +145,7 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col">
       <div className={twMerge("flex h-14 items-center gap-2 px-4", collapsed && "justify-center px-0")}>
-        <span
-          aria-hidden
-          className="flex size-7 shrink-0 items-center justify-center rounded-control bg-accent text-sm font-bold text-accent-fg"
-        >
-          S
-        </span>
+        <BrandMark />
         {!collapsed && <span className="truncate font-semibold">Slackbot Admin</span>}
       </div>
 
@@ -154,6 +163,7 @@ function SidebarContent({
                 <li key={to}>
                   <NavLink
                     to={to}
+                    end
                     title={collapsed ? label : undefined}
                     className={({ isActive }) =>
                       twMerge(
@@ -248,6 +258,7 @@ function MobileFooter({ me }: { me: Me | null }) {
         <NavLink
           key={to}
           to={to}
+          end
           className={({ isActive }) => twMerge(footerItemClass, isActive && activeClass)}
         >
           <Icon aria-hidden className="size-5" />
@@ -328,7 +339,7 @@ const THEME_OPTIONS: { id: ThemePreference; label: string; icon: LucideIcon }[] 
   { id: "system", label: "OS に合わせる", icon: Monitor },
 ];
 
-function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
+export function ThemeSwitcher({ collapsed }: { collapsed: boolean }) {
   const { preference, setPreference } = useTheme();
   return (
     <ToggleButtonGroup

@@ -1,5 +1,6 @@
 import { UserBalanceRepository, ChinchiroHistoryRepository } from "@slackbot/db";
 import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
+import { CHINCHIRO_MAX_THROWS, CHINCHIRO_MULTIPLIERS } from "@slackbot/shared";
 import { fmt, GRANT_AMOUNT, needsGrant, pendingStake, postGrant } from "../bank.js";
 
 const BET_RE = /^チンチロ(?:リン)?[:：]\s*\$\s*(\d+)\s*$/;
@@ -7,9 +8,6 @@ const BET_RE = /^チンチロ(?:リン)?[:：]\s*\$\s*(\d+)\s*$/;
 /** 勝負の結果を配信する胴元(通常返信の差出人)。 */
 const HOUSE_USERNAME = "地下チンチロ会場";
 const HOUSE_ICON_EMOJI = ":game_die:";
-
-/** 役が出るまで振り直せる回数。 */
-const MAX_THROWS = 3;
 
 export type HandKind = "pinzoro" | "zorome" | "shigoro" | "me" | "menashi" | "hifumi";
 
@@ -65,17 +63,15 @@ function handRank(h: Hand): number {
   }
 }
 
-/** 勝った側の役による倍率(ピンゾロ5倍 / ゾロ目3倍 / シゴロ2倍)。 */
+/** 勝った側の役による倍率(ピンゾロ / ゾロ目 / シゴロ。値は shared のルール定数)。 */
 function winMultiplier(h: Hand): number {
-  if (h.kind === "pinzoro") return 5;
-  if (h.kind === "zorome") return 3;
-  if (h.kind === "shigoro") return 2;
+  if (h.kind === "pinzoro" || h.kind === "zorome" || h.kind === "shigoro") return CHINCHIRO_MULTIPLIERS[h.kind];
   return 1;
 }
 
-/** 負けた側の役による倍率(ヒフミは2倍付け)。 */
+/** 負けた側の役による倍率(ヒフミは倍付け)。 */
 function loseMultiplier(h: Hand): number {
-  return h.kind === "hifumi" ? 2 : 1;
+  return h.kind === "hifumi" ? CHINCHIRO_MULTIPLIERS.hifumi : 1;
 }
 
 interface Turn {
@@ -83,11 +79,11 @@ interface Turn {
   hand: Hand;
 }
 
-/** 役が出るまで最大 3 回振る(目なしのときのみ振り直し)。 */
+/** 役が出るまで最大 CHINCHIRO_MAX_THROWS 回振る(目なしのときのみ振り直し)。 */
 function playTurn(): Turn {
   const rolls: number[][] = [];
   let hand: Hand = { kind: "menashi", value: 0, label: "目なし" };
-  for (let i = 0; i < MAX_THROWS; i++) {
+  for (let i = 0; i < CHINCHIRO_MAX_THROWS; i++) {
     const dice = rollThree();
     rolls.push(dice);
     hand = evaluateHand(dice);

@@ -103,10 +103,15 @@ export const COMMAND_CATALOG = [
     label: "ヘルプ",
     usage: [
       { command: "コマンド一覧", description: "この一覧を出す" },
-      { command: "helpくれ", description: "管理画面の URL を出す" },
+      { command: "helpくれ", description: "遊び方(コマンドと賭場のルール)の URL を出す" },
     ],
   },
 ] as const satisfies readonly CommandEntry[];
+
+/** 区分 `category` のコマンドのうち、一覧やドキュメントに出すもの(`hidden` を除く)。 */
+export function visibleUsages(entries: readonly CommandEntry[], category: CommandCategory): CommandUsage[] {
+  return entries.filter((e) => e.category === category).flatMap((e) => e.usage.filter((u) => !u.hidden));
+}
 
 export type MethodId = (typeof COMMAND_CATALOG)[number]["id"];
 

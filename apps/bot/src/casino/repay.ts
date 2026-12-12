@@ -1,11 +1,12 @@
 import { DebtRepository, UserBalanceRepository } from "@slackbot/db";
+import { MIN_BALANCE_AFTER_REPAY } from "@slackbot/shared";
 import type { BotMethod, MethodContext, MethodResult } from "../method.js";
 import { fmt, teiaiReply } from "./bank.js";
 
 const REPAY_RE = /^返済[:：]\s*\$\s*(\d+)\s*$/;
 
-/** 返済後も手元に残す軍資金。$0 では賭けられず、貸付も勝負の後にしか出ないため。 */
-export const MIN_BALANCE_AFTER = 1;
+/** 返済後も手元に残す軍資金。$0 では賭けられず、貸付も勝負の後にしか出ないため(値は shared のルール定数)。 */
+export const MIN_BALANCE_AFTER = MIN_BALANCE_AFTER_REPAY;
 
 export const repayMethod: BotMethod = {
   id: "repay",
