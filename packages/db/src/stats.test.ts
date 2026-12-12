@@ -8,7 +8,9 @@ import { betHistory, blackjackGames, chinchiroHistory, debtRepayments, userBalan
 import type { DrizzleDB } from "./types.js";
 import { PlayStatsRepository } from "./repositories/playStatsRepository.js";
 import { DebtRepository } from "./repositories/debtRepository.js";
-import { fillDaily, jstDate, jstStartOfDay, summarizeUser } from "./stats.js";
+import { BlackjackGameRepository } from "./repositories/blackjackGameRepository.js";
+import { UserBalanceRepository } from "./repositories/userBalanceRepository.js";
+import { addPendingStakes, fillDaily, jstDate, jstStartOfDay, summarizeUser } from "./stats.js";
 
 function setupDb(): DrizzleDB {
   const db = drizzle(new Database(":memory:"), { schema });
@@ -263,6 +265,77 @@ describe("DebtRepository", () => {
     expect(row).toMatchObject({ amount: 2, balance_after: 8, debt_after: 0 });
     expect(row.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(repo.summary("U1").repaid).toBe(2);
+  });
+});
+
+describe("ブラックジャックの卓に保留中の賭け金 (#22)", () => {
+  let db: DrizzleDB;
+
+  beforeEach(() => {
+    db = setupDb();
+  });
+
+  /** 進行中の卓。賭け金は残高から引いて保留している。 */
+  function playing(over: Partial<BlackjackRow>): BlackjackRow {
+    return blackjack({ status: "playing", payout: null, delta: null, balance_after: null, ...over });
+  }
+
+  it("長者番付と KPI の軍資金は、進行中の卓の保留額を含めて数える", () => {
+    db.insert(userBalances)
+      .values([
+        { user_id: "U1", balance: 5 },
+        { user_id: "U2", balance: 10 },
+      ])
+      .run();
+    // U1 は $10 を卓に保留中なので、手元 $5 + 保留 $10 = $15 で U2 より上
+    db.insert(blackjackGames)
+      .values([playing({ user_id: "U1", total_bet: 10 }), blackjack({ user_id: "U2", total_bet: 4 })])
+      .run();
+    expect(new UserBalanceRepository(db).listAll()).toEqual([
+      { user_id: "U1", balance: 15, pending: 10 },
+      { user_id: "U2", balance: 10, pending: 0 },
+    ]);
+    expect(new PlayStatsRepository(db).kpi(new Date()).totalBalance).toBe(25);
+  });
+
+  it("卓の保留期間は、進行中なら終わりが null", () => {
+    db.insert(blackjackGames)
+      .values([
+        blackjack({ created_at: "2026-12-01T00:00:00.000Z", updated_at: "2026-12-01T00:05:00.000Z", total_bet: 4 }),
+        playing({ created_at: "2026-12-02T00:00:00.000Z", updated_at: "2026-12-02T00:01:00.000Z", total_bet: 6 }),
+        blackjack({ user_id: "U2" }),
+      ])
+      .run();
+    expect(new BlackjackGameRepository(db).stakeWindows("U1")).toEqual([
+      { opened_at: "2026-12-01T00:00:00.000Z", closed_at: "2026-12-01T00:05:00.000Z", stake: 4 },
+      { opened_at: "2026-12-02T00:00:00.000Z", closed_at: null, stake: 6 },
+    ]);
+  });
+
+  it("卓が開いていた間の丁半・チンチロ・返済の残高に保留額を足し、卓そのものの行には足さない", () => {
+    // 手元 $10 から $5 を卓に保留し、残りの $5 を丁半に全額賭けて勝った
+    db.insert(blackjackGames)
+      .values(blackjack({ created_at: "2026-12-01T00:00:00.000Z", updated_at: "2026-12-01T00:05:00.000Z", total_bet: 5, payout: 15, delta: 10, balance_after: 25 }))
+      .run();
+    db.insert(betHistory)
+      .values([
+        chohan({ bet: 5, balance_after: 10, created_at: "2026-12-01T00:01:00.000Z" }),
+        chohan({ bet: 5, balance_after: 30, created_at: "2026-12-01T00:06:00.000Z" }),
+      ])
+      .run();
+    const windows = new BlackjackGameRepository(db).stakeWindows("U1");
+    const plays = addPendingStakes(new PlayStatsRepository(db).listByUser("U1"), windows, (p) => p.game === "blackjack");
+    expect(plays.map((p) => [p.game, p.balance_after])).toEqual([
+      ["chohan", 15],
+      ["blackjack", 25],
+      ["chohan", 30],
+    ]);
+    // 保留を足し戻すと、丁半の直前の軍資金は $10 なので全額勝負ではない
+    expect(summarizeUser(plays).style.allIn.plays).toBe(0);
+    expect(summarizeUser(plays).balanceHistory.map((b) => b.balance)).toEqual([10, 15, 25, 30]);
+
+    const repayments = [{ amount: 1, balance_after: 2, created_at: "2026-12-01T00:02:00.000Z" }];
+    expect(addPendingStakes(repayments, windows)).toEqual([{ amount: 1, balance_after: 7, created_at: "2026-12-01T00:02:00.000Z" }]);
   });
 });
 

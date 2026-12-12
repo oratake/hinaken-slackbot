@@ -6,6 +6,7 @@ import { api, type GameId, type GameStats, type UserPageData } from "../api.js";
 import { useAsync } from "../lib/useAsync.js";
 import { GAME_LABELS, formatBalance, formatDate, formatDateTime, formatPercent } from "../lib/format.js";
 import { BalanceChart } from "../components/charts.js";
+import { PendingNote } from "../components/PendingNote.js";
 import { Delta, PlayList } from "../components/PlayParts.js";
 import { Avatar, Card, EmptyState, ErrorState, PageHeader, Section, Skeleton } from "../components/ui/Display.js";
 import { focusRing } from "../components/ui/styles.js";
@@ -41,7 +42,10 @@ function UserBody({ data }: { data: UserPageData }) {
         <dl className="flex gap-6 text-right">
           <div>
             <dt className="text-[13px] text-fg-muted">軍資金</dt>
-            <dd className="text-2xl font-semibold tabular-nums tracking-tight">{formatBalance(profile.balance)}</dd>
+            <dd className="text-2xl font-semibold tabular-nums tracking-tight">
+              {formatBalance(profile.balance)}
+              <PendingNote pending={profile.pending} />
+            </dd>
           </div>
           <div>
             <dt className="text-[13px] text-fg-muted">借金</dt>

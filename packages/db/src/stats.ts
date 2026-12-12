@@ -1,3 +1,4 @@
+import type { StakeWindow } from "./repositories/blackjackGameRepository.js";
 import type { DailyPlayCount, GameId, Play } from "./repositories/playStatsRepository.js";
 
 /** 軍資金の推移に混ぜる返済(debt_repayments の行の一部)。 */
@@ -165,6 +166,29 @@ export function summarizeUser(plays: readonly Play[], repayments: readonly Repay
     if (!style.peak || point.balance > style.peak.balance) style.peak = point;
   }
   return { stats, balanceHistory, style, chohanPicks };
+}
+
+/**
+ * ブラックジャックの卓が賭け金を保留していた間に記録された残高へ、その保留額を足し戻す。
+ * 卓の賭け金は開いた時点で残高から引くので、その間に遊んだ丁半・チンチロや返済の行は、
+ * 保留額の分だけ少ない残高を記録している(#22)。卓そのものの行(isTable)は決着後の残高なので足さない。
+ *
+ * 保留額は卓の最終の総額で近似する。卓の途中でダブル・スプリットした場合、
+ * それより前に記録された行では追加分だけ多めに見える。
+ */
+export function addPendingStakes<T extends { balance_after: number; created_at: string }>(
+  rows: readonly T[],
+  windows: readonly StakeWindow[],
+  isTable: (row: T) => boolean = () => false,
+): T[] {
+  return rows.map((row) => {
+    if (isTable(row)) return row;
+    let held = 0;
+    for (const w of windows) {
+      if (w.opened_at <= row.created_at && (w.closed_at === null || row.created_at < w.closed_at)) held += w.stake;
+    }
+    return held === 0 ? row : { ...row, balance_after: row.balance_after + held };
+  });
 }
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
