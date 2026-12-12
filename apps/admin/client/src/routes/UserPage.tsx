@@ -267,7 +267,7 @@ function DebtSection({ debt, repayments }: Pick<UserPageData, "debt" | "repaymen
     { label: "残りの借金", value: debt.outstanding },
   ];
   return (
-    <Section title="帝愛ファイナンスとの取引" note="Slack で「返済: $10」のように送ると返済できます">
+    <Section title="帝愛ファイナンスとの取引" info="Slack で「返済: $10」のように送ると返済できます">
       <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
         {items.map((item) => (
           <div key={item.label} className="px-4 py-3">

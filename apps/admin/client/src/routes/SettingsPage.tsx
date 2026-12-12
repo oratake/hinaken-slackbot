@@ -7,6 +7,7 @@ import { Button } from "../components/ui/Button.js";
 import { Dialog } from "../components/ui/Dialog.js";
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton, TableSkeleton } from "../components/ui/Display.js";
 import { Cell, Column, Row, Table, TableBody, TableHeader } from "../components/ui/Table.js";
+import { WithInfo } from "../components/ui/InfoTip.js";
 import { TextField } from "../components/ui/TextField.js";
 import { toast } from "../components/ui/Toast.js";
 import { errorMessage } from "../lib/errors.js";
@@ -61,10 +62,12 @@ export default function SettingsPage() {
 
       <Card className="mb-10">
         <div className="border-b border-border px-6 py-4">
-          <h2 className="font-semibold">通知先チャンネル</h2>
-          <p className="mt-1 text-fg-muted">
-            チャンネル作成通知・新スタンプ通知の投稿先。チャンネル ID(C... 形式)を指定してください。
-          </p>
+          <WithInfo
+            label="通知先チャンネル"
+            info="チャンネル作成通知・新スタンプ通知の投稿先"
+          >
+            <h2 className="font-semibold">通知先チャンネル</h2>
+          </WithInfo>
         </div>
         {/* 保存後に現在値で入力欄を作り直すため key に値を使う */}
         <NotifyChannelForm key={notifySetting?.value ?? ""} current={notifySetting?.value ?? ""} onSave={save} />
@@ -149,6 +152,7 @@ function NotifyChannelForm({ current, onSave }: { current: string; onSave: (key:
     >
       <TextField
         label="チャンネル ID"
+        info="C で始まる ID(C0123456789 など)を指定してください"
         placeholder="C0123456789"
         mono
         value={value}

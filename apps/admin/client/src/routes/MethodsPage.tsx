@@ -26,7 +26,7 @@ export default function MethodsPage() {
 
   return (
     <>
-      <PageHeader title="機能" description="ボットが応答する機能の ON / OFF を切り替えます" />
+      <PageHeader title="機能" info="ボットが応答する機能の ON / OFF を切り替えます" />
 
       {loading ? (
         <TableSkeleton />

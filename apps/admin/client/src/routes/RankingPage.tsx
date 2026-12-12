@@ -19,7 +19,7 @@ export default function RankingPage() {
 
   return (
     <>
-      <PageHeader title="長者番付" description="博打を行ったことのあるユーザーの軍資金一覧(軍資金の降順)" />
+      <PageHeader title="長者番付" info="博打を行ったことのあるユーザーの軍資金一覧(軍資金の降順)" />
 
       {loading ? (
         <TableSkeleton rows={5} />
