@@ -181,12 +181,12 @@ export function addPendingStakes<T extends { balance_after: number; created_at: 
   windows: readonly StakeWindow[],
   isTable: (row: T) => boolean = () => false,
 ): T[] {
-  if (windows.length === 0) return [...rows];
   return rows.map((row) => {
     if (isTable(row)) return row;
-    const held = windows
-      .filter((w) => w.opened_at <= row.created_at && (w.closed_at === null || row.created_at < w.closed_at))
-      .reduce((sum, w) => sum + w.stake, 0);
+    let held = 0;
+    for (const w of windows) {
+      if (w.opened_at <= row.created_at && (w.closed_at === null || row.created_at < w.closed_at)) held += w.stake;
+    }
     return held === 0 ? row : { ...row, balance_after: row.balance_after + held };
   });
 }
