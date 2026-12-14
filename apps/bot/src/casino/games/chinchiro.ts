@@ -16,7 +16,6 @@ import type { BotMethod, MethodContext, MethodResult } from "../../method.js";
 import { GRANT_AMOUNT } from "@slackbot/shared";
 import { fmt, needsGrant, pendingStake, postGrant } from "../bank.js";
 import {
-  MAX_REDRAWS,
   drawOmikuji,
   findOmikuji,
   offeringFor,
@@ -131,7 +130,8 @@ export async function wager(ctx: MethodContext, userId: string, channelId: strin
     let state = loadState(ctx.db, userKey, fresh);
     if (state.date !== today) state = fresh;
     else if (state.redraws !== fresh.redraws) {
-      state = { ...fresh, awakened: state.awakened, losses: state.losses };
+      // 同じ賽でも引き直しごとに覚醒をやり直す。連敗数は勝負に紐づく。
+      state = { ...fresh, losses: state.losses };
     }
     const event = currentEvent(room, userId, now);
     const round = playRound(state, omikuji, blessed, event, Math.random);
@@ -349,11 +349,9 @@ function jackpotInfo(ctx: MethodContext): string {
 
 /** 次の引き直しの案内。引き直せないときは理由を返す。 */
 function redrawGuide(redraws: number, firstBalance: number, balance: number): string {
-  if (redraws >= MAX_REDRAWS) return "本日の引き直しは終わりです。";
   const cost = offeringFor(redraws + 1, firstBalance, balance);
-  const left = `あと${MAX_REDRAWS - redraws}回`;
-  if (balance - cost < 1) return `引き直しの賽銭 ${fmt(cost)} を納めると軍資金が残らないので、引き直せません(${left})。`;
-  return `引き直し: 賽銭 ${fmt(cost)}(${left}) \`チンチロ：引き直し\``;
+  if (balance - cost < 1) return `引き直しの賽銭 ${fmt(cost)} を納めると軍資金が残らないので、引き直せません。`;
+  return `引き直し: 賽銭 ${fmt(cost)} \`チンチロ：引き直し\`（回数無制限・覚醒と進捗をリセット）`;
 }
 
 /**
@@ -399,9 +397,6 @@ function omikujiReply(ctx: MethodContext, userId: string, redraw: boolean): Meth
       };
     }
 
-    if (row.redraws >= MAX_REDRAWS) {
-      return { text: `<@${userId}> 本日の引き直しは終わりです。今日の賽は ${omikujiLabel(current)} のままです。` };
-    }
     const n = row.redraws + 1;
     const cost = offeringFor(n, row.first_balance, balance);
     // 賽銭で $0 にはできない($0 からの貸付で無限に引き直せないようにする)。

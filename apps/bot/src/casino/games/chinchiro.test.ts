@@ -11,7 +11,7 @@ import {
 import type { DrizzleDB } from "@slackbot/db";
 import type { MethodContext } from "../../method.js";
 import { chinchiroMethod, evaluateHand } from "./chinchiro.js";
-import { BLESSING_GAMES, MAX_REDRAWS, OMIKUJI, drawOmikuji, offeringFor } from "./chinchiroOmikuji.js";
+import { BLESSING_GAMES, OMIKUJI, drawOmikuji, offeringFor } from "./chinchiroOmikuji.js";
 import { addOffering, contribute, jackpotPayout } from "./chinchiroJackpot.js";
 import { setupTestDb, type TestDb } from "../../testing/db.js";
 
@@ -199,12 +199,14 @@ describe("chinchiro omikuji table", () => {
     expect(offeringFor(1, 1000, 1000)).toBe(50);
     expect(offeringFor(2, 1000, 950)).toBe(100);
     expect(offeringFor(3, 1000, 850)).toBe(200);
-    expect(offeringFor(4, 1000, 650)).toBe(400);
+    expect(offeringFor(4, 1000, 650)).toBe(300);
+    expect(offeringFor(100, 10, 101)).toBe(31);
+    expect(offeringFor(5, 10, 10)).toBe(8);
     // 引いた後に増やした軍資金には、今の軍資金で割合がかかる
     expect(offeringFor(1, 10, 1000)).toBe(50);
     // 端数は切り上げ
     expect(offeringFor(1, 30, 30)).toBe(2);
-    expect(() => offeringFor(MAX_REDRAWS + 1, 10, 10)).toThrow(RangeError);
+    expect(() => offeringFor(0, 10, 10)).toThrow(RangeError);
   });
 });
 
@@ -259,7 +261,8 @@ describe("chinchiro omikuji command", () => {
     const first = await run("チンチロ：おみくじ");
     expect(first?.username).toBe("賽の神社");
     expect(first?.text).toContain("【大吉】神の賽");
-    expect(first?.text).toContain("引き直し: 賽銭 $1(あと4回)");
+    expect(first?.text).toContain("引き直し: 賽銭 $1");
+    expect(first?.text).toContain("回数無制限");
     expect(row()).toMatchObject({ omikuji: "kami", redraws: 0, first_balance: DEFAULT_BALANCE, offering_total: 0 });
     expect(balance()).toBe(DEFAULT_BALANCE);
 
@@ -277,14 +280,14 @@ describe("chinchiro omikuji command", () => {
     expect(balance()).toBe(DEFAULT_BALANCE);
   });
 
-  it("redraws for an increasing offering, up to the daily limit", async () => {
+  it("charges the final tier repeatedly while funds allow", async () => {
     fixRandom(0.999);
     await run("チンチロ：おみくじ");
     fixRandom(0);
     const res = await run("チンチロ：引き直し");
     expect(res?.text).toContain("賽銭 $1 を納めました(軍資金 $9)");
     expect(res?.text).toContain("【大吉】神の賽");
-    expect(res?.text).toContain("引き直し: 賽銭 $2(あと3回)");
+    expect(res?.text).toContain("引き直し: 賽銭 $2");
     await run("チンチロ：引き直し"); // $2
     await run("チンチロ：引き直し"); // $4
     expect(balance()).toBe(DEFAULT_BALANCE - 7);
@@ -294,12 +297,30 @@ describe("chinchiro omikuji command", () => {
     expect(balance()).toBe(3);
 
     setBalance(100);
-    await run("チンチロ：引き直し"); // max($8, 40% × $100) = $40
-    expect(balance()).toBe(60);
-    expect(row()).toMatchObject({ redraws: 4, offering_total: 47 });
-    const done = await run("チンチロ：引き直し");
-    expect(done?.text).toContain("本日の引き直しは終わりです");
-    expect(balance()).toBe(60);
+    await run("チンチロ：引き直し");
+    expect(balance()).toBe(70);
+    expect(row()).toMatchObject({ redraws: 4, offering_total: 37 });
+    const fifth = await run("チンチロ：引き直し");
+    expect(fifth?.text).toContain("賽銭 $21 を納めました");
+    expect(balance()).toBe(49);
+    expect(row()).toMatchObject({ redraws: 5, offering_total: 58 });
+    expect(new ChinchiroJackpotRepository(db).get().pool).toBe(58);
+  });
+
+  it("同じ粘りの賽を引き直しても覚醒し直し、裏覚醒を再抽選する", async () => {
+    fixRandom(.35);
+    await run("チンチロ：おみくじ");
+    const rolls = [2, 2, 3, 1, 3, 5, 2, 4, 6, 1, 4, 6, 5, 5, 6];
+    mockDice(...rolls, 6, 6, 6);
+    await run("チンチロ: $1");
+    expect(postMessage.mock.calls[0][0].text).toContain("覚醒！ 不屈");
+    fixRandom(.35);
+    await run("チンチロ：引き直し");
+    expect(row()?.omikuji).toBe("nebari");
+    mockDice(...rolls, 1, 1, 6, 6);
+    await run("チンチロ: $1");
+    expect(postMessage.mock.calls[1][0].text).toContain("裏覚醒・強欲！ 不屈");
+    expect(postMessage.mock.calls[1][0].text).not.toContain("覚醒初勝利");
   });
 
   it("cannot redraw down to $0 (no endless redraws via the relief loan)", async () => {
