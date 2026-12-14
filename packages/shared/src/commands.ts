@@ -90,7 +90,7 @@ export const COMMAND_CATALOG = [
     category: "casino",
     label: "チンチロリン",
     usage: [
-      { command: "チンチロ: $100", description: "親とチンチロリンで勝負する" },
+      { command: "チンチロ: $100", description: "親と勝負。結果のボタンで同額再戦。150戦ごとに協力レイド（報酬は1人1日1回）" },
       { command: "チンチロ: おみくじ", description: "「今日の賽」を引く(1 日 1 回無料)" },
       { command: "チンチロ: 引き直し", description: "賽銭を納めて今日の賽を引き直す" },
       { command: "チンチロ: 賽銭箱", description: "賽銭箱(ジャックポット)の額を見る" },

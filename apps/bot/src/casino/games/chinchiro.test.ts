@@ -88,7 +88,7 @@ describe("chinchiroMethod", () => {
 
 
   it("player wins when their 目 beats the dealer's", async () => {
-    mockDice(2, 2, 3, /* player */ 5, 5, 6);
+    mockDice(2, 2, 3, /* player */ 5, 5, 6, /* 復活・イベント抽選 */ 6);
     await chinchiroMethod.execute("チンチロ: $4", makeCtx(db, postMessage));
     expect(lastText()).toContain("親: :dice-2::dice-2::dice-3: 【3の目】");
     expect(lastText()).toContain("子: :dice-5::dice-5::dice-6: 【6の目】");
@@ -98,7 +98,7 @@ describe("chinchiroMethod", () => {
   });
 
   it("dealer re-rolls 目なし up to 3 times and loses on a full miss", async () => {
-    mockDice(1, 3, 5, 2, 4, 6, 1, 4, 6);
+    mockDice(1, 3, 5, 2, 4, 6, 1, 4, 6, /* 復活・イベント抽選 */ 6);
     await chinchiroMethod.execute("チンチロ: $3", makeCtx(db, postMessage));
     expect(lastText()).toContain("(目なし) →");
     expect(lastText()).toContain("子: (親の目なしで決着)");
@@ -107,7 +107,7 @@ describe("chinchiroMethod", () => {
   });
 
   it("dealer ピンゾロ takes 5x immediately (capped at the balance) and triggers the relief loan", async () => {
-    mockDice(1, 1, 1);
+    mockDice(1, 1, 1, /* 復活・イベント抽選 */ 6, 6);
     await chinchiroMethod.execute("チンチロ: $5", makeCtx(db, postMessage));
     expect(postMessage).toHaveBeenCalledTimes(2);
     expect(lastText()).toContain("親の勝ち 5倍付け -$10 / 軍資金 $0");
@@ -117,7 +117,7 @@ describe("chinchiroMethod", () => {
   });
 
   it("does not grant while a blackjack table still holds a stake (#21)", async () => {
-    mockDice(1, 1, 1);
+    mockDice(1, 1, 1, /* 復活・イベント抽選 */ 6, 6);
     new BlackjackGameRepository(db).create({
       user_id: "U123",
       channel_id: "C123",
@@ -131,27 +131,27 @@ describe("chinchiroMethod", () => {
   });
 
   it("dealer ヒフミ pays 2x", async () => {
-    mockDice(3, 2, 1);
+    mockDice(3, 2, 1, /* 復活・イベント抽選 */ 6);
     await chinchiroMethod.execute("チンチロ: $5", makeCtx(db, postMessage));
     expect(lastText()).toContain("子の勝ち :tada: 2倍付け +$10");
     expect(balance()).toBe(20);
   });
 
   it("player シゴロ wins 2x against a 目", async () => {
-    mockDice(4, 4, 1, 4, 5, 6);
+    mockDice(4, 4, 1, 4, 5, 6, /* 復活・イベント抽選 */ 6, 6);
     await chinchiroMethod.execute("チンチロ: $2", makeCtx(db, postMessage));
     expect(balance()).toBe(14);
   });
 
   it("player ヒフミ loses 2x", async () => {
-    mockDice(4, 4, 1, 1, 2, 3);
+    mockDice(4, 4, 1, 1, 2, 3, /* 復活・イベント抽選 */ 6, 6);
     await chinchiroMethod.execute("チンチロ: $2", makeCtx(db, postMessage));
     expect(lastText()).toContain("親の勝ち 2倍付け -$4 / 軍資金 $6");
     expect(balance()).toBe(6);
   });
 
   it("same 目 is a draw", async () => {
-    mockDice(2, 2, 5, 6, 6, 5);
+    mockDice(2, 2, 5, 6, 6, 5, /* 復活・イベント抽選 */ 6);
     await chinchiroMethod.execute("チンチロ: $2", makeCtx(db, postMessage));
     expect(lastText()).toContain("引き分け / 軍資金 $10");
     expect(balance()).toBe(10);
@@ -321,7 +321,7 @@ describe("chinchiro omikuji command", () => {
       offering_total: 0,
     });
     // 親は 3の目。子は短気の賽で 2 回しか振れず、目なしのまま負け。
-    mockDice(2, 2, 3, /* player */ 1, 3, 5, 2, 4, 6);
+    mockDice(2, 2, 3, /* player */ 1, 3, 5, 2, 4, 6, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $2");
     const text = (postMessage.mock.calls[0][0] as { text: string }).text;
     expect(text).toContain("今日の賽: 【大凶】短気の賽");
@@ -340,7 +340,7 @@ describe("chinchiro omikuji command", () => {
       first_balance: 10,
       offering_total: 0,
     });
-    mockDice(2, 2, 3, /* player */ 1, 3, 5, 2, 4, 6, 1, 4, 6, 5, 5, 6);
+    mockDice(2, 2, 3, /* player */ 1, 3, 5, 2, 4, 6, 1, 4, 6, 5, 5, 6, /* 裏覚醒・神域・大開運祭 */ 6, 6, 6);
     await run("チンチロ: $2");
     const h = new ChinchiroHistoryRepository(db).listByUser("U123")[0];
     expect(JSON.parse(h.player_rolls)).toHaveLength(4);
@@ -355,7 +355,7 @@ describe("chinchiro omikuji command", () => {
     expect(row()?.blessing_left).toBe(BLESSING_GAMES);
     vi.restoreAllMocks();
 
-    mockDice(2, 2, 3, /* player */ 5, 5, 6);
+    mockDice(2, 2, 3, /* player */ 5, 5, 6, /* 復活・イベント抽選 */ 6);
     await run("チンチロ: $4");
     const text = (postMessage.mock.calls[0][0] as { text: string }).text;
     expect(text).toContain(`今日の賽: 【超大吉】天運の賽 天運 あと${BLESSING_GAMES - 1}回`);
@@ -363,7 +363,7 @@ describe("chinchiro omikuji command", () => {
     vi.restoreAllMocks();
 
     // 負けは 2 倍にならないが、回数は減る
-    mockDice(2, 2, 5, /* player */ 1, 1, 3);
+    mockDice(2, 2, 5, /* player */ 1, 1, 3, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $2");
     expect(balance()).toBe(16);
     expect(row()?.blessing_left).toBe(BLESSING_GAMES - 2);
@@ -379,7 +379,7 @@ describe("chinchiro omikuji command", () => {
       offering_total: 0,
       blessing_left: 1,
     });
-    mockDice(2, 2, 3, 5, 5, 6, /* next game */ 2, 2, 3, 5, 5, 6);
+    mockDice(2, 2, 3, 5, 5, 6, /* 神域 */ 6, /* next game */ 2, 2, 3, 5, 5, 6, /* 復活・イベント抽選 */ 6);
     await run("チンチロ: $1");
     await run("チンチロ: $1");
     expect(balance()).toBe(DEFAULT_BALANCE + 2 + 1);
@@ -398,7 +398,7 @@ describe("chinchiro omikuji command", () => {
   });
 
   it("bets without an omikuji use fair dice and record null", async () => {
-    mockDice(2, 2, 3, 5, 5, 6);
+    mockDice(2, 2, 3, 5, 5, 6, /* 復活・イベント抽選 */ 6);
     await run("チンチロ: $2");
     const text = (postMessage.mock.calls[0][0] as { text: string }).text;
     expect(text).not.toContain("今日の賽");
@@ -430,7 +430,7 @@ describe("chinchiro jackpot", () => {
 
   it("player ピンゾロ + 神の賽 1 opens the offering box", async () => {
     setPool(300);
-    mockDice(2, 2, 3, /* player */ 1, 1, 1, /* 神の賽 */ 1);
+    mockDice(2, 2, 3, /* player */ 1, 1, 1, /* 神の賽 */ 1, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $5");
     expect(text()).toContain("神の賽: :dice-1: 賽銭箱が開いた！ +$300");
     expect(text()).toContain("子の勝ち :tada: 5倍付け +$25 / 軍資金 $335");
@@ -445,14 +445,14 @@ describe("chinchiro jackpot", () => {
 
   it("a small bet takes at most 100x and leaves the rest", async () => {
     setPool(500);
-    mockDice(2, 2, 3, 1, 1, 1, 1);
+    mockDice(2, 2, 3, 1, 1, 1, 1, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $1");
     expect(balance()).toBe(DEFAULT_BALANCE + 5 + 100);
     expect(pot().pool).toBe(400);
   });
 
   it("an empty box still pays the $20 minimum", async () => {
-    mockDice(2, 2, 3, 1, 1, 1, 1);
+    mockDice(2, 2, 3, 1, 1, 1, 1, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $1");
     expect(balance()).toBe(DEFAULT_BALANCE + 5 + 20);
     expect(pot().pool).toBe(0);
@@ -460,7 +460,7 @@ describe("chinchiro jackpot", () => {
 
   it("神の賽 other than 1 does not open it", async () => {
     setPool(300);
-    mockDice(2, 2, 3, 1, 1, 1, 4);
+    mockDice(2, 2, 3, 1, 1, 1, 4, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $5");
     expect(text()).toContain("神の賽: :dice-4: 賽銭箱は開かなかった");
     expect(postMessage).toHaveBeenCalledTimes(1);
@@ -471,14 +471,14 @@ describe("chinchiro jackpot", () => {
 
   it("only the player's ピンゾロ rolls 神の賽", async () => {
     // 親のピンゾロ: 神の賽は振らない(振ったら dice exhausted で落ちる)
-    mockDice(1, 1, 1);
+    mockDice(1, 1, 1, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $1");
     expect(text()).not.toContain("神の賽");
   });
 
   it("losses and redraw offerings go into the box", async () => {
     new UserBalanceRepository(db).set("U123", 1000);
-    mockDice(2, 2, 5, /* player */ 1, 1, 3);
+    mockDice(2, 2, 5, /* player */ 1, 1, 3, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $100");
     expect(pot()).toMatchObject({ pool: 5, carry_cents: 0 });
     vi.restoreAllMocks();
@@ -497,7 +497,7 @@ describe("chinchiro jackpot", () => {
     expect(res?.text).toContain("賽銭箱: $42");
     expect(res?.text).not.toContain("前回");
 
-    mockDice(2, 2, 3, 1, 1, 1, 1);
+    mockDice(2, 2, 3, 1, 1, 1, 1, /* 復活・イベント抽選 */ 6, 6);
     await run("チンチロ: $1");
     const after = await run("チンチロ：賽銭箱");
     expect(after?.text).toContain("前回: <@U123> が $42");

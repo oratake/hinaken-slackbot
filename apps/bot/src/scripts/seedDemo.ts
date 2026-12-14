@@ -46,7 +46,7 @@ const DAYS = 60;
 const DEMO_CHANNEL_ID = `${DEMO_CHANNEL_PREFIX}001`;
 const DEMO_LIKE = `${DEMO_USER_PREFIX}%`;
 /** デモの行を読み書きするテーブル(すべて user_id 列を持つ) */
-const TABLES = ["bet_history", "chinchiro_history", "blackjack_games", "debt_repayments", "user_balances"] as const;
+const TABLES = ["bet_history", "chinchiro_history", "chinchiro_rewards", "blackjack_games", "debt_repayments", "user_balances"] as const;
 /** ブラックジャックを選ぶ確率(残りはデモユーザーごとの割合でチンチロと丁半に分ける) */
 const BLACKJACK_RATE = 0.25;
 /**
@@ -85,6 +85,8 @@ function countDemoRows(db: DrizzleDB): number {
 
 function deleteDemoRows(db: DrizzleDB): void {
   db.transaction((tx) => {
+    tx.run(sql`DELETE FROM chinchiro_state WHERE key LIKE ${"player:" + DEMO_LIKE} OR key = ${"room:" + DEMO_CHANNEL_ID}`);
+    tx.run(sql`DELETE FROM chinchiro_replays WHERE source_id IN (SELECT id FROM chinchiro_history WHERE user_id LIKE ${DEMO_LIKE})`);
     for (const table of TABLES) {
       tx.run(sql`DELETE FROM ${sql.identifier(table)} WHERE user_id LIKE ${DEMO_LIKE}`);
     }

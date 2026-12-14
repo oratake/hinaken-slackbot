@@ -2,7 +2,7 @@ import { App } from "@slack/bolt";
 import { getDb, MethodRepository } from "@slackbot/db";
 import { config } from "./config.js";
 import { methods } from "./registry.js";
-import { registerBlackjackActions } from "./slack/actions.js";
+import { registerGameActions } from "./slack/actions.js";
 import { createDispatcher } from "./slack/dispatcher.js";
 import { registerNotifications } from "./slack/notifications.js";
 
@@ -27,7 +27,7 @@ async function main() {
     await dispatch(event as never);
   });
 
-  registerBlackjackActions(app, db);
+  registerGameActions(app, db);
   registerNotifications(app, db);
 
   await app.start();

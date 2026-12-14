@@ -1,6 +1,25 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, text, integer, primaryKey, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 
+export const chinchiroState = sqliteTable("chinchiro_state", {
+  key: text("key").primaryKey(),
+  state: text("state", { mode: "json" }).notNull(),
+});
+
+export const chinchiroRewards = sqliteTable("chinchiro_rewards", {
+  user_id: text("user_id").notNull(),
+  date: text("date").notNull(),
+  channel_id: text("channel_id").notNull(),
+  amount: integer("amount").notNull(),
+  boxes: text("boxes").notNull(),
+  balance_after: integer("balance_after").notNull(),
+}, (t) => [primaryKey({ columns: [t.user_id, t.date] })]);
+
+export const chinchiroReplays = sqliteTable("chinchiro_replays", {
+  source_id: integer("source_id").primaryKey(),
+  game_id: integer("game_id").notNull(),
+});
+
 export const allowedChannels = sqliteTable("allowed_channels", {
   channel_id: text("channel_id").primaryKey(),
   channel_name: text("channel_name").notNull(),
