@@ -84,8 +84,21 @@ export function normalizeFortuneName(input: string): string | null {
   return name;
 }
 
+const ZWSP = "​";
+
+/**
+ * Slack の *太字* は、* の外側が空白か記号でないと効かない(「*大吉*〜」「*たろう*さん」は * がそのまま出る)。
+ * * の外側にゼロ幅スペースを挟んで、日本語に続けても太字になるようにする。
+ * Claude が Markdown の **太字** で書いてきたときは *太字* に直す。何度かけても結果は同じ。
+ */
+export function fixSlackBold(text: string): string {
+  return text
+    .replace(/\*\*([^*\n]+?)\*\*/g, "*$1*")
+    .replace(/​?\*([^*\s][^*\n]*?)\*​?/g, `${ZWSP}*$1*${ZWSP}`);
+}
+
 function reply(text: string): MethodResult {
-  return { text, username: FORTUNE_USERNAME, iconEmoji: FORTUNE_ICON_EMOJI };
+  return { text: fixSlackBold(text), username: FORTUNE_USERNAME, iconEmoji: FORTUNE_ICON_EMOJI };
 }
 
 export interface FortuneMethodDeps {

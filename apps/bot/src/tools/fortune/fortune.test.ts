@@ -5,7 +5,7 @@ import * as schema from "@slackbot/db";
 import { FortuneResultRepository, UserProfileRepository } from "@slackbot/db";
 import type { DrizzleDB } from "@slackbot/db";
 import type { MethodContext } from "../../method.js";
-import { createFortuneMethod, normalizeBirthday, normalizeFortuneName, parseFortuneCommand } from "./index.js";
+import { createFortuneMethod, fixSlackBold, normalizeBirthday, normalizeFortuneName, parseFortuneCommand } from "./index.js";
 import { chooseDirection, CLOSINGS, EXPRESSIONS, SCENES } from "./direction.js";
 import { buildUserMessage } from "./prompt.js";
 import { addDays, createRng, jstDate, weekdayJa } from "./seed.js";
@@ -137,6 +137,24 @@ describe("parseFortuneCommand", () => {
   });
 });
 
+describe("fixSlackBold", () => {
+  const Z = "\u200B";
+  it("wraps bold markers with zero-width spaces so Slack renders them next to Japanese", () => {
+    expect(fixSlackBold("*大吉*〜。")).toBe(`${Z}*大吉*${Z}〜。`);
+    expect(fixSlackBold("ラッキーアイテム：*ホットのお茶*。")).toBe(`ラッキーアイテム：${Z}*ホットのお茶*${Z}。`);
+    expect(fixSlackBold("運命数 *1*・今日の数 *3*")).toBe(`運命数 ${Z}*1*${Z}・今日の数 ${Z}*3*${Z}`);
+  });
+  it("converts Markdown **bold** and is idempotent", () => {
+    expect(fixSlackBold("**中吉**だよ")).toBe(`${Z}*中吉*${Z}だよ`);
+    const once = fixSlackBold("*たろう*さん、*熱血タイプ*");
+    expect(fixSlackBold(once)).toBe(once);
+  });
+  it("leaves lone asterisks and multi-line spans alone", () => {
+    expect(fixSlackBold("記号（< > * ` ）")).toBe("記号（< > * ` ）");
+    expect(fixSlackBold("a *b\nc* d")).toBe("a *b\nc* d");
+  });
+});
+
 describe("validation", () => {
   it.each([
     ["1993-02-04", "1993-02-04"],
@@ -259,7 +277,7 @@ describe("fortuneMethod", () => {
 
     const res = await method.execute("占い: 星座", ctx);
     const lines = res!.text.split("\n");
-    expect(lines[0]).toMatch(/^\*みずがめ座\*　総合/);
+    expect(lines[0]).toMatch(/^\u200B\*みずがめ座\*\u200B　総合/);
     expect(lines[1]).toBe("AIが書いた文章♡");
   });
 
@@ -312,11 +330,11 @@ describe("fortuneMethod", () => {
     writer.write.mockResolvedValue(null);
     const ctx = makeCtx(db);
     const res = await createFortuneMethod({ writer, now: () => NOW }).execute("占い: おみくじ", ctx);
-    expect(res?.text).toMatch(/^\*(大吉|中吉|小吉|吉|末吉|凶)\*〜。/);
+    expect(res?.text).toMatch(/^\u200B\*(大吉|中吉|小吉|吉|末吉|凶)\*\u200B〜。/);
     expect(new FortuneResultRepository(db).get("U123", "2026-12-11", "omikuji")?.source).toBe("template");
 
     const noWriter = await createFortuneMethod({ writer: null, now: () => NOW }).execute("占い: タロット", ctx);
-    expect(noWriter?.text).toMatch(/^\*[0IVX]+ .+（(正|逆)位置）\*〜。/);
+    expect(noWriter?.text).toMatch(/^\u200B\*[0IVX]+ .+（(正|逆)位置）\*\u200B〜。/);
   });
 
   it("registers a name and uses it for the name fortune", async () => {
