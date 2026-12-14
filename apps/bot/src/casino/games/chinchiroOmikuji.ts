@@ -143,23 +143,23 @@ export function drawOmikuji(random: () => number = Math.random, redraw = false):
   return pool[pool.length - 1];
 }
 
-/** 1 日に引き直せる回数。 */
-export const MAX_REDRAWS = 4;
-
-/** n 回目(1 始まり)の引き直しの最低額と、元の額にかける割合。 */
-const OFFERING_MINIMUMS = [1, 2, 4, 8] as const;
-const OFFERING_RATES = [0.05, 0.1, 0.2, 0.4] as const;
+/** 4回目以降は最後の料金を繰り返す。 */
+const OFFERINGS = [
+  { minimum: 1, rate: 0.05 },
+  { minimum: 2, rate: 0.1 },
+  { minimum: 4, rate: 0.2 },
+  { minimum: 8, rate: 0.3 },
+] as const;
 
 /**
  * n 回目(1 始まり)の引き直しの賽銭。
  * 元の額は「その日に最初にくじを引いたときの軍資金」と「今の軍資金」の多いほう。
- * 賽銭で減った分が元の額に反映されないので、回を重ねるほど確実に高くなる。
  */
 export function offeringFor(n: number, firstBalance: number, currentBalance: number): number {
-  const i = n - 1;
-  if (i < 0 || i >= MAX_REDRAWS) throw new RangeError(`redraw ${n} is out of range`);
+  if (!Number.isSafeInteger(n) || n < 1) throw new RangeError(`redraw ${n} is out of range`);
+  const { minimum, rate } = OFFERINGS[Math.min(n, OFFERINGS.length) - 1];
   const base = Math.max(firstBalance, currentBalance);
-  return Math.max(OFFERING_MINIMUMS[i], Math.ceil(base * OFFERING_RATES[i]));
+  return Math.max(minimum, Math.ceil(base * rate));
 }
 
 /** 「【大吉】神の賽」の形。 */
